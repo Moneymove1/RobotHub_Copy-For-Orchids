@@ -1,0 +1,7 @@
+"""
+Authentication Helpers
+Re-exports from deps for compatibility
+"""
+from app.api.deps import get_current_user, get_current_user_optional
+
+__all__ = ["get_current_user", "get_current_user_optional"]

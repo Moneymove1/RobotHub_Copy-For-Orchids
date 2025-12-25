@@ -1,0 +1,12 @@
+.DS_Store
+**/.DS_Store
+
+# gros fichiers / archives
+*.zip
+*.rar
+*.7z
+*.lib
+
+# dossiers que tu ne veux pas versionner (ajuste au besoin)
+Cursor_ROBOTHUB/LOCAL API ZIP FOLDER/
+Cursor_ROBOTHUB/Puprime Documents/

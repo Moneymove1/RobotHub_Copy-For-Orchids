@@ -1,0 +1,103 @@
+# Apache Guacamole Infrastructure for MT5 Terminal Streaming
+# This provides browser-based access to Windows VMs running MetaTrader 5
+
+version: '3.8'
+
+services:
+  # Guacamole Daemon (guacd) - handles the actual connections
+  guacd:
+    image: guacamole/guacd:1.5.4
+    container_name: robottraderhub-guacd
+    restart: unless-stopped
+    networks:
+      - guacamole-net
+    volumes:
+      - guacd-drive:/drive:rw
+      - guacd-record:/record:rw
+    environment:
+      - GUACD_LOG_LEVEL=info
+
+  # Guacamole Web Application
+  guacamole:
+    image: guacamole/guacamole:1.5.4
+    container_name: robottraderhub-guacamole
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    networks:
+      - guacamole-net
+      - robottraderhub-net
+    depends_on:
+      - guacd
+      - guacamole-db
+    environment:
+      - GUACD_HOSTNAME=guacd
+      - GUACD_PORT=4822
+      - POSTGRESQL_HOSTNAME=guacamole-db
+      - POSTGRESQL_DATABASE=guacamole_db
+      - POSTGRESQL_USER=guacamole_user
+      - POSTGRESQL_PASSWORD=${GUACAMOLE_DB_PASSWORD:-guacamole_secure_password}
+      # API token settings
+      - GUACAMOLE_HOME=/opt/guacamole
+      # Extension settings for SSO/token auth
+      - HEADER_ENABLED=true
+      - HTTP_AUTH_HEADER=X-Guacamole-Token
+    volumes:
+      - guacamole-extensions:/opt/guacamole/extensions:ro
+      - guacamole-properties:/opt/guacamole/lib:ro
+
+  # PostgreSQL for Guacamole
+  guacamole-db:
+    image: postgres:15-alpine
+    container_name: robottraderhub-guacamole-db
+    restart: unless-stopped
+    networks:
+      - guacamole-net
+    environment:
+      - POSTGRES_DB=guacamole_db
+      - POSTGRES_USER=guacamole_user
+      - POSTGRES_PASSWORD=${GUACAMOLE_DB_PASSWORD:-guacamole_secure_password}
+    volumes:
+      - guacamole-db-data:/var/lib/postgresql/data
+      - ./guacamole/initdb:/docker-entrypoint-initdb.d:ro
+
+  # Windows VM for MT5 (using QEMU/KVM - requires proper setup)
+  # In production, this would be replaced with cloud VMs (AWS, Azure, etc.)
+  # Or a pool of Windows Server containers with MT5 pre-installed
+  
+  # MT5 Manager Service - Manages VM provisioning and MT5 sessions
+  mt5-manager:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile
+    container_name: robottraderhub-mt5-manager
+    restart: unless-stopped
+    networks:
+      - guacamole-net
+      - robottraderhub-net
+    environment:
+      - GUACAMOLE_URL=http://guacamole:8080/guacamole
+      - GUACAMOLE_SECRET=${GUACAMOLE_SECRET:-your_guacamole_secret}
+      - MT5_VM_HOST=mt5-vm
+      - MT5_VM_PORT=3389
+      - DATABASE_URL=${DATABASE_URL}
+      - REDIS_URL=${REDIS_URL}
+    depends_on:
+      - guacamole
+    volumes:
+      - mt5-configs:/app/mt5-configs
+
+networks:
+  guacamole-net:
+    driver: bridge
+  robottraderhub-net:
+    external: true
+
+volumes:
+  guacd-drive:
+  guacd-record:
+  guacamole-db-data:
+  guacamole-extensions:
+  guacamole-properties:
+  mt5-configs:
+

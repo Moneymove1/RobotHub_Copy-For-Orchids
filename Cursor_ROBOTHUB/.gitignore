@@ -1,0 +1,150 @@
+# ============================================
+# RobotTraderHub - Git Ignore Configuration
+# ============================================
+
+# Dependencies
+node_modules/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+.venv
+
+# Environment variables (CRITICAL - NEVER COMMIT)
+.env
+.env.local
+.env.production
+.env.development
+*.env
+!.env.example
+
+# Firebase credentials (CRITICAL)
+config/firebase-service-account.json
+firebase-service-account.json
+*-firebase-adminsdk-*.json
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.sublime-project
+*.sublime-workspace
+
+# Logs
+*.log
+logs/
+*.log.*
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+*.sql.backup
+
+# Docker
+.dockerignore
+
+# Build
+dist/
+build/
+*.egg-info/
+.eggs/
+.next/
+out/
+
+# Testing
+.coverage
+.pytest_cache/
+.nyc_output/
+coverage/
+htmlcov/
+.tox/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+.temp/
+.cache/
+
+# OS
+Thumbs.db
+.DS_Store
+Desktop.ini
+ehthumbs.db
+
+# Secrets & Keys (CRITICAL)
+secrets/
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+private/
+
+# Local development
+.local/
+.cache/
+
+# MQL5 compiled files
+*.ex5
+*.ex4
+
+# Frontend builds
+frontend/dist/
+frontend/build/
+mobile/android/app/build/
+mobile/ios/build/
+
+# Python specific
+pip-log.txt
+pip-delete-this-directory.txt
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# Jupyter Notebooks
+.ipynb_checkpoints
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# Lock files (optional - uncomment if you want to ignore)
+# package-lock.json
+# yarn.lock
+# poetry.lock
+
+# Stripe test keys file
+stripe-test-keys.json
+
+# Coverage reports
+lcov.info
+.coverage.*
+
+# Guacamole
+guacamole/drive/
+guacamole/record/
+
+# Local data
+data/
+uploads/
+media/
+
+# Celery
+celerybeat-schedule
+celerybeat.pid
+
+# Redis dump
+dump.rdb

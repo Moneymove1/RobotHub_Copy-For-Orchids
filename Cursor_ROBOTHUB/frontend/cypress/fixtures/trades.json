@@ -1,0 +1,46 @@
+{
+  "openTrade": {
+    "id": "trade-1",
+    "user_id": "user-123",
+    "symbol": "EURUSD",
+    "direction": "buy",
+    "trade_type": "manual",
+    "entry_price": 1.0850,
+    "volume": 0.1,
+    "take_profit": 1.0900,
+    "stop_loss": 1.0800,
+    "status": "open",
+    "pnl": null,
+    "entry_time": "2024-01-15T10:30:00Z"
+  },
+  "closedTrade": {
+    "id": "trade-2",
+    "user_id": "user-123",
+    "symbol": "GBPUSD",
+    "direction": "sell",
+    "trade_type": "robot",
+    "entry_price": 1.2650,
+    "exit_price": 1.2620,
+    "volume": 0.2,
+    "take_profit": 1.2600,
+    "stop_loss": 1.2700,
+    "status": "closed",
+    "pnl": 60.00,
+    "pnl_percentage": 2.37,
+    "entry_time": "2024-01-14T08:00:00Z",
+    "exit_time": "2024-01-14T14:30:00Z"
+  },
+  "statistics": {
+    "total_trades": 150,
+    "closed_trades": 145,
+    "open_trades": 5,
+    "winning_trades": 100,
+    "losing_trades": 45,
+    "total_pnl": 5000.00,
+    "total_profit": 8000.00,
+    "total_loss": -3000.00,
+    "win_rate": 68.97,
+    "avg_pnl": 34.48
+  }
+}
+

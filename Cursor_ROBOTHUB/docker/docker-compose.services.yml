@@ -1,0 +1,246 @@
+version: '3.8'
+
+services:
+  # =========================
+  # INFRASTRUCTURE
+  # =========================
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: robothub
+      POSTGRES_PASSWORD: robothub
+      POSTGRES_DB: robothub
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../database/migrations:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U robothub"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # =========================
+  # CORE SERVICES
+  # =========================
+  auth-service:
+    build:
+      context: ..
+      dockerfile: docker/services/auth-service/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://robothub:robothub@postgres:5432/robothub
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-change-in-prod}
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  user-service:
+    build:
+      context: ..
+      dockerfile: docker/services/user-service/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://robothub:robothub@postgres:5432/robothub
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-change-in-prod}
+    ports:
+      - "8002:8002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  robot-service:
+    build:
+      context: ..
+      dockerfile: docker/services/robot-service/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://robothub:robothub@postgres:5432/robothub
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-change-in-prod}
+      ROBOT_CONFIG_HMAC_SECRET: ${ROBOT_CONFIG_HMAC_SECRET:-robot-hmac-secret}
+    ports:
+      - "8003:8003"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  signal-service:
+    build:
+      context: ..
+      dockerfile: docker/services/signal-service/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://robothub:robothub@postgres:5432/robothub
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-change-in-prod}
+    ports:
+      - "8004:8004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # =========================
+  # NEW SERVICES
+  # =========================
+  billing-service:
+    build:
+      context: ..
+      dockerfile: docker/services/billing-service/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://robothub:robothub@postgres:5432/robothub
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-change-in-prod}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+    ports:
+      - "8010:8010"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  notification-service:
+    build:
+      context: ..
+      dockerfile: docker/services/notification-service/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://robothub:robothub@postgres:5432/robothub
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-change-in-prod}
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY}
+      FROM_EMAIL: ${FROM_EMAIL:-noreply@robottraderhub.com}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+    ports:
+      - "8011:8011"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  community-service:
+    build:
+      context: ..
+      dockerfile: docker/services/community-service/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://robothub:robothub@postgres:5432/robothub
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-change-in-prod}
+    ports:
+      - "8012:8012"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  terminal-service:
+    build:
+      context: ..
+      dockerfile: docker/services/terminal-service/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://robothub:robothub@postgres:5432/robothub
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-change-in-prod}
+      GUACAMOLE_URL: ${GUACAMOLE_URL:-http://guacamole:8080/guacamole}
+    ports:
+      - "8013:8013"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  support-service:
+    build:
+      context: ..
+      dockerfile: docker/services/support-service/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://robothub:robothub@postgres:5432/robothub
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-change-in-prod}
+    ports:
+      - "8014:8014"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  entitlements-service:
+    build:
+      context: ..
+      dockerfile: docker/services/entitlements-service/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://robothub:robothub@postgres:5432/robothub
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-super-secret-jwt-key-change-in-prod}
+    ports:
+      - "8015:8015"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # =========================
+  # FRONTEND
+  # =========================
+  frontend:
+    build:
+      context: ..
+      dockerfile: docker/frontend/Dockerfile
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8000/api}
+    ports:
+      - "3000:3000"
+
+  # =========================
+  # API GATEWAY (nginx)
+  # =========================
+  api-gateway:
+    image: nginx:alpine
+    ports:
+      - "8000:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - auth-service
+      - user-service
+      - robot-service
+      - signal-service
+      - billing-service
+      - notification-service
+      - community-service
+      - terminal-service
+      - support-service
+      - entitlements-service
+
+volumes:
+  postgres_data:
+  redis_data:
+

@@ -1,0 +1,233 @@
+{
+  "id": null,
+  "uid": "trading-performance",
+  "title": "RobotTraderHub - Trading Performance",
+  "tags": [
+    "robottraderhub",
+    "trading"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "15s",
+  "editable": true,
+  "style": "dark",
+  "templating": {
+    "list": [
+      {
+        "name": "robot",
+        "type": "query",
+        "datasource": "Prometheus",
+        "refresh": 1,
+        "query": "label_values(active_robots, robot)",
+        "definition": "label_values(active_robots, robot)",
+        "current": {
+          "text": "All",
+          "value": ".*"
+        },
+        "multi": true,
+        "includeAll": true
+      },
+      {
+        "name": "symbol",
+        "type": "query",
+        "datasource": "Prometheus",
+        "refresh": 1,
+        "query": "label_values(total_trades, symbol)",
+        "definition": "label_values(total_trades, symbol)",
+        "current": {
+          "text": "All",
+          "value": ".*"
+        },
+        "multi": true,
+        "includeAll": true
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Trades (24h)",
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(increase(total_trades{robot=~\"$robot\",symbol=~\"$symbol\"}[24h]))",
+          "legendFormat": "Trades",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "none" }, "overrides": [] }
+    },
+    {
+      "type": "stat",
+      "title": "Total P&L (24h)",
+      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(increase(total_pnl{robot=~\"$robot\",symbol=~\"$symbol\"}[24h]))",
+          "legendFormat": "P&L",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "currencyUSD" }, "overrides": [] }
+    },
+    {
+      "type": "stat",
+      "title": "Win Rate (7d)",
+      "gridPos": { "x": 8, "y": 0, "w": 4, "h": 4 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(increase(winning_trades_total{robot=~\"$robot\"}[7d])) / sum(increase(closed_trades_total{robot=~\"$robot\"}[7d]))",
+          "legendFormat": "Win Rate",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "yellow", "value": 0.5 },
+              { "color": "green", "value": 0.65 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Open Trades",
+      "gridPos": { "x": 12, "y": 0, "w": 4, "h": 4 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(open_trades{robot=~\"$robot\"})",
+          "legendFormat": "Open Trades",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Robots Online",
+      "gridPos": { "x": 16, "y": 0, "w": 4, "h": 4 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(active_robots)",
+          "legendFormat": "Active Robots",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Signal Conversion",
+      "gridPos": { "x": 20, "y": 0, "w": 4, "h": 4 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(signal_trades_executed_total) / sum(signal_notifications_total)",
+          "legendFormat": "Conversion",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percentunit" }, "overrides": [] }
+    },
+    {
+      "type": "timeseries",
+      "title": "P&L by Robot",
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(rate(total_pnl{robot=~\"$robot\",symbol=~\"$symbol\"}[1h])) by (robot)",
+          "legendFormat": "{{robot}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "currencyUSD" }, "overrides": [] }
+    },
+    {
+      "type": "timeseries",
+      "title": "Trade Volume by Symbol",
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "sum(rate(total_trades{symbol=~\"$symbol\"}[1h])) by (symbol)",
+          "legendFormat": "{{symbol}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" }, "overrides": [] }
+    },
+    {
+      "type": "timeseries",
+      "title": "Execution Latency",
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.9, sum(rate(trade_execution_duration_seconds_bucket{robot=~\"$robot\"}[5m])) by (le, robot))",
+          "legendFormat": "{{robot}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] }
+    },
+    {
+      "type": "heatmap",
+      "title": "Drawdown Heatmap",
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "max_over_time(drawdown_percentage{robot=~\"$robot\"}[7d])",
+          "legendFormat": "{{robot}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent" }, "overrides": [] }
+    },
+    {
+      "type": "table",
+      "title": "Top Signals (24h)",
+      "gridPos": { "x": 0, "y": 20, "w": 12, "h": 8 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "topk(10, increase(signal_win_rate{symbol=~\"$symbol\"}[24h]))",
+          "legendFormat": "{{symbol}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "unit": "percentunit" },
+        "overrides": []
+      },
+      "options": { "showHeader": true }
+    },
+    {
+      "type": "table",
+      "title": "Robots with Alerts",
+      "gridPos": { "x": 12, "y": 20, "w": 12, "h": 8 },
+      "datasource": "Prometheus",
+      "targets": [
+        {
+          "expr": "alerts_active{service=\"robot-execution-service\"}",
+          "legendFormat": "{{robot}}",
+          "refId": "A"
+        }
+      ],
+      "options": { "showHeader": true }
+    }
+  ]
+}
+

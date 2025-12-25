@@ -1,0 +1,5670 @@
+            container.pause()
+            
+            # 2. Mettre à jour la base de données
+            await self.update_robot_status_in_db(robot_id, 'paused')
+            
+            # 3. Notifier le robot via Redis
+            await self.redis.publish(
+                f'robot:{robot_id}:control',
+                json.dumps({'action': 'pause'})
+            )
+            
+            return {'success': True, 'message': 'Robot paused'}
+            
+        except Exception as e:
+            logger.error(f"Error pausing robot {robot_id}: {e}")
+            return {'success': False, 'error': str(e)}
+    
+    async def resume_robot(self, robot_id: str) -> Dict:
+        """
+        Reprendre un robot en pause
+        """
+        try:
+            if robot_id not in self.active_robots:
+                return {'success': False, 'error': 'Robot not running'}
+            
+            robot = self.active_robots[robot_id]
+            robot.status = RobotStatus.RUNNING
+            
+            # 1. Reprendre le conteneur Docker
+            container = self.docker_client.containers.get(robot.container_id)
+            container.unpause()
+            
+            # 2. Mettre à jour la base de données
+            await self.update_robot_status_in_db(robot_id, 'running')
+            
+            # 3. Notifier le robot via Redis
+            await self.redis.publish(
+                f'robot:{robot_id}:control',
+                json.dumps({'action': 'resume'})
+            )
+            
+            return {'success': True, 'message': 'Robot resumed'}
+            
+        except Exception as e:
+            logger.error(f"Error resuming robot {robot_id}: {e}")
+            return {'success': False, 'error': str(e)}
+    
+    async def restart_robot(self, robot_id: str) -> Dict:
+        """
+        Redémarrer un robot
+        """
+        try:
+            if robot_id not in self.active_robots:
+                return {'success': False, 'error': 'Robot not running'}
+            
+            robot = self.active_robots[robot_id]
+            
+            # 1. Arrêter le robot
+            await self.stop_robot(robot_id)
+            
+            # 2. Attendre un moment
+            await asyncio.sleep(5)
+            
+            # 3. Redémarrer le robot
+            return await self.start_robot(
+                robot_id,
+                robot.user_id,
+                robot.config
+            )
+            
+        except Exception as e:
+            logger.error(f"Error restarting robot {robot_id}: {e}")
+            return {'success': False, 'error': str(e)}
+    
+    # Méthodes utilitaires
+    async def check_subscription_active(self, user_id: str) -> bool:
+        """Vérifier si l'utilisateur a un abonnement actif"""
+        # TODO: Implémenter la vérification de souscription
+        return True
+    
+    async def get_user_robot_count(self, user_id: str) -> int:
+        """Obtenir le nombre de robots actifs pour un utilisateur"""
+        count = 0
+        for robot in self.active_robots.values():
+            if robot.user_id == user_id:
+                count += 1
+        return count
+    
+    async def get_user_max_robots(self, user_id: str) -> int:
+        """Obtenir le nombre maximum de robots pour un utilisateur"""
+        # TODO: Obtenir depuis la souscription
+        return 5
+    
+    async def get_trading_account(self, account_id: str, user_id: str) -> Optional[Dict]:
+        """Obtenir les informations d'un compte de trading"""
+        # TODO: Implémenter la récupération depuis la base de données
+        return {
+            'id': account_id,
+            'account_number': '123456',
+            'server': 'DemoServer',
+            'balance': 10000.0,
+            'currency': 'USD'
+        }
+    
+    async def get_robot_settings(self, robot_id: str) -> Dict:
+        """Obtenir les paramètres d'un robot"""
+        # TODO: Implémenter la récupération depuis la base de données
+        return {
+            'rsi_period': 14,
+            'rsi_overbought': 70,
+            'rsi_oversold': 30,
+            'risk_per_trade': 2.0,
+            'max_trades_per_day': 10,
+            'enabled_symbols': ['EURUSD', 'GBPUSD', 'USDJPY'],
+            'trading_hours_start': '00:00',
+            'trading_hours_end': '23:59',
+            'notify_on_trade': True,
+            'notify_on_error': True
+        }
+    
+    async def get_mt5_credentials(self, account_id: str, user_id: str) -> Dict:
+        """Obtenir les identifiants MT5 chiffrés"""
+        # TODO: Implémenter la récupération et le déchiffrement
+        return {
+            'account_number': '123456',
+            'password': 'password123',
+            'server': 'DemoServer'
+        }
+    
+    async def pull_robot_image(self, image_name: str):
+        """Télécharger l'image Docker du robot"""
+        try:
+            self.docker_client.images.pull(image_name)
+        except docker.errors.APIError as e:
+            logger.warning(f"Failed to pull image {image_name}: {e}")
+    
+    async def create_volume(self, volume_name: str):
+        """Créer un volume Docker"""
+        try:
+            self.docker_client.volumes.create(
+                name=volume_name,
+                driver='local'
+            )
+        except docker.errors.APIError:
+            # Le volume existe déjà
+            pass
+    
+    def prepare_volumes(self, volume_configs: Dict) -> Dict:
+        """Préparer la configuration des volumes Docker"""
+        volumes = {}
+        for host_path, config in volume_configs.items():
+            volumes[host_path] = {
+                'bind': config['bind'],
+                'mode': config['mode']
+            }
+        return volumes
+    
+    async def check_container_status(self, container_id: str) -> str:
+        """Vérifier l'état d'un conteneur Docker"""
+        try:
+            container = self.docker_client.containers.get(container_id)
+            return container.status
+        except docker.errors.NotFound:
+            return 'not_found'
+    
+    async def get_container_resource_usage(self, container_id: str) -> Dict:
+        """Obtenir l'utilisation des ressources d'un conteneur"""
+        try:
+            container = self.docker_client.containers.get(container_id)
+            stats = container.stats(stream=False)
+            
+            cpu_stats = stats['cpu_stats']
+            precpu_stats = stats['precpu_stats']
+            memory_stats = stats['memory_stats']
+            
+            # Calculer l'utilisation du CPU
+            cpu_delta = cpu_stats['cpu_usage']['total_usage'] - precpu_stats['cpu_usage']['total_usage']
+            system_delta = cpu_stats['system_cpu_usage'] - precpu_stats['system_cpu_usage']
+            
+            cpu_percent = 0.0
+            if system_delta > 0 and cpu_delta > 0:
+                cpu_percent = (cpu_delta / system_delta) * 100.0
+            
+            # Calculer l'utilisation de la mémoire
+            memory_usage = memory_stats['usage']
+            memory_limit = memory_stats['limit']
+            memory_percent = (memory_usage / memory_limit) * 100.0
+            
+            return {
+                'cpu_percent': round(cpu_percent, 2),
+                'memory_percent': round(memory_percent, 2),
+                'memory_usage_mb': round(memory_usage / 1024 / 1024, 2),
+                'memory_limit_mb': round(memory_limit / 1024 / 1024, 2),
+                'network_rx_mb': round(stats['networks']['eth0']['rx_bytes'] / 1024 / 1024, 2),
+                'network_tx_mb': round(stats['networks']['eth0']['tx_bytes'] / 1024 / 1024, 2)
+            }
+            
+        except Exception as e:
+            logger.error(f"Error getting container stats: {e}")
+            return {
+                'cpu_percent': 0.0,
+                'memory_percent': 0.0,
+                'memory_usage_mb': 0.0,
+                'memory_limit_mb': 0.0,
+                'network_rx_mb': 0.0,
+                'network_tx_mb': 0.0
+            }
+    
+    async def check_mt5_connection(self, robot_id: str) -> bool:
+        """Vérifier la connexion MT5 pour un robot"""
+        # TODO: Implémenter la vérification de connexion MT5
+        return True
+    
+    async def calculate_robot_performance(self, robot_id: str) -> Dict:
+        """Calculer les métriques de performance d'un robot"""
+        # TODO: Implémenter le calcul des performances
+        return {
+            'drawdown': -5.2,
+            'win_rate': 75.4,
+            'profit_factor': 1.8,
+            'total_trades': 42,
+            'total_pnl': 1250.75
+        }
+    
+    async def close_all_robot_positions(self, robot_id: str):
+        """Fermer toutes les positions d'un robot"""
+        # TODO: Implémenter la fermeture des positions
+        pass
+    
+    async def cleanup_robot_resources(self, robot_id: str):
+        """Nettoyer les ressources d'un robot"""
+        # TODO: Implémenter le nettoyage
+        pass
+    
+    async def update_robot_status_in_db(self, robot_id: str, status: str):
+        """Mettre à jour le statut du robot dans la base de données"""
+        # TODO: Implémenter la mise à jour
+        pass
+    
+    async def update_robot_status_in_redis(self, robot_id: str):
+        """Mettre à jour le statut du robot dans Redis"""
+        if robot_id in self.active_robots:
+            robot = self.active_robots[robot_id]
+            
+            status_data = {
+                'robot_id': robot_id,
+                'user_id': robot.user_id,
+                'status': robot.status.value,
+                'container_id': robot.container_id,
+                'started_at': robot.started_at.isoformat(),
+                'last_heartbeat': robot.last_heartbeat.isoformat(),
+                'metrics': robot.metrics,
+                'errors': robot.errors
+            }
+            
+            await self.redis.setex(
+                f'robot:{robot_id}:status',
+                300,  # 5 minutes
+                json.dumps(status_data)
+            )
+    
+    async def handle_robot_timeout(self, robot_id: str):
+        """Gérer un timeout de robot"""
+        logger.error(f"Robot {robot_id} heartbeat timeout, restarting...")
+        await self.restart_robot(robot_id)
+    
+    async def handle_robot_error(self, robot_id: str, error_message: str):
+        """Gérer une erreur de robot"""
+        if robot_id in self.active_robots:
+            robot = self.active_robots[robot_id]
+            robot.errors.append({
+                'timestamp': datetime.utcnow().isoformat(),
+                'message': error_message
+            })
+            
+            # Notifier l'utilisateur
+            await self.notify_user_error(robot.user_id, robot_id, error_message)
+            
+            # Tenter de redémarrer
+            await self.restart_robot(robot_id)
+    
+    async def throttle_robot(self, robot_id: str):
+        """Réduire les ressources d'un robot"""
+        if robot_id in self.active_robots:
+            robot = self.active_robots[robot_id]
+            
+            try:
+                container = self.docker_client.containers.get(robot.container_id)
+                
+                # Réduire les limites CPU
+                container.update(
+                    cpu_quota=25000,  # 0.25 CPU au lieu de 0.5
+                    cpu_period=100000
+                )
+                
+                logger.info(f"Robot {robot_id} throttled due to high resource usage")
+                
+            except Exception as e:
+                logger.error(f"Error throttling robot {robot_id}: {e}")
+    
+    async def notify_user_drawdown(self, user_id: str, robot_id: str, drawdown: float):
+        """Notifier l'utilisateur d'un drawdown excessif"""
+        # TODO: Implémenter la notification
+        pass
+    
+    async def notify_user_error(self, user_id: str, robot_id: str, error_message: str):
+        """Notifier l'utilisateur d'une erreur"""
+        # TODO: Implémenter la notification
+        pass
+    
+    async def cleanup_failed_start(self, robot_id: str):
+        """Nettoyer après un démarrage échoué"""
+        if robot_id in self.active_robots:
+            del self.active_robots[robot_id]
+    
+    async def collect_robot_metrics(self, robot_id: str):
+        """Collecter les métriques d'un robot"""
+        if robot_id in self.active_robots:
+            robot = self.active_robots[robot_id]
+            
+            # Mettre à jour le heartbeat
+            robot.last_heartbeat = datetime.utcnow()
+            
+            # Collecter d'autres métriques...
+    
+    async def check_robot_errors(self, robot_id: str):
+        """Vérifier les erreurs d'un robot"""
+        # TODO: Implémenter la vérification des erreurs
+        pass
+4. Composants Frontend Complets
+4.1 Dashboard Principal
+typescript
+// DashboardPage.tsx - Page Dashboard complète
+import React, { useState, useEffect, useCallback } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { 
+  Row, 
+  Col, 
+  Card, 
+  Statistic, 
+  Button, 
+  Tabs, 
+  Alert, 
+  Spin,
+  Progress,
+  Tag,
+  Space
+} from 'antd';
+import {
+  LineChartOutlined,
+  DollarOutlined,
+  ArrowUpOutlined,
+  ArrowDownOutlined,
+  RobotOutlined,
+  BellOutlined,
+  SettingOutlined,
+  ReloadOutlined
+} from '@ant-design/icons';
+
+// Components
+import KpiGrid from '../../features/dashboard/components/KpiGrid';
+import ChartSection from '../../features/dashboard/components/ChartSection';
+import QuickActions from '../../features/dashboard/components/QuickActions';
+import RecentActivity from '../../features/dashboard/components/RecentActivity';
+import RobotStatusWidget from '../../features/dashboard/components/RobotStatusWidget';
+import MarketOverview from '../../features/dashboard/components/MarketOverview';
+
+// Services
+import { dashboardService } from '../../features/dashboard/services/dashboardService';
+import { useDashboardData } from '../../features/dashboard/hooks/useDashboardData';
+import { useRealTimeUpdates } from '../../features/dashboard/hooks/useRealTimeUpdates';
+
+// Types
+import { DashboardStats, PerformanceMetrics } from '../../features/dashboard/types/dashboard.types';
+
+const { TabPane } = Tabs;
+
+const DashboardPage: React.FC = () => {
+  const dispatch = useDispatch();
+  const user = useSelector((state: any) => state.auth.user);
+  const robots = useSelector((state: any) => state.robot.robots);
+  
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [metrics, setMetrics] = useState<PerformanceMetrics | null>(null);
+  const [activeTab, setActiveTab] = useState('overview');
+  
+  // Custom hooks
+  const { data: dashboardData, refetch } = useDashboardData();
+  const realTimeData = useRealTimeUpdates();
+  
+  // Charger les données initiales
+  useEffect(() => {
+    loadDashboardData();
+  }, []);
+  
+  // Mettre à jour les données en temps réel
+  useEffect(() => {
+    if (realTimeData) {
+      updateRealTimeData(realTimeData);
+    }
+  }, [realTimeData]);
+  
+  const loadDashboardData = async () => {
+    try {
+      setLoading(true);
+      const [statsData, metricsData] = await Promise.all([
+        dashboardService.getDashboardStats(),
+        dashboardService.getPerformanceMetrics()
+      ]);
+      
+      setStats(statsData);
+      setMetrics(metricsData);
+      
+      // Mettre à jour le store Redux
+      dispatch({ type: 'dashboard/setStats', payload: statsData });
+      dispatch({ type: 'dashboard/setMetrics', payload: metricsData });
+      
+    } catch (error) {
+      console.error('Failed to load dashboard data:', error);
+      // Afficher une erreur
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  const updateRealTimeData = (data: any) => {
+    if (stats && metrics) {
+      // Mettre à jour les stats avec les données en temps réel
+      const updatedStats = {
+        ...stats,
+        accountBalance: data.balance || stats.accountBalance,
+        dailyPnL: data.dailyPnL || stats.dailyPnL,
+        openTrades: data.openTrades || stats.openTrades
+      };
+      
+      setStats(updatedStats);
+      
+      // Mettre à jour les métriques si nécessaire
+      if (data.metrics) {
+        setMetrics(prev => ({ ...prev, ...data.metrics }));
+      }
+    }
+  };
+  
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await refetch();
+    await loadDashboardData();
+    setRefreshing(false);
+  };
+  
+  const handleTabChange = (key: string) => {
+    setActiveTab(key);
+  };
+  
+  if (loading) {
+    return (
+      <div className="dashboard-loading">
+        <Spin size="large" tip="Loading dashboard..." />
+      </div>
+    );
+  }
+  
+  return (
+    <div className="dashboard-page">
+      {/* En-tête du Dashboard */}
+      <div className="dashboard-header">
+        <div className="welcome-section">
+          <h1>Welcome back, {user?.firstName || 'Trader'}! 👋</h1>
+          <p className="subtitle">
+            Here's what's happening with your trading today
+          </p>
+        </div>
+        
+        <Space>
+          <Button 
+            icon={<ReloadOutlined />} 
+            loading={refreshing}
+            onClick={handleRefresh}
+          >
+            Refresh
+          </Button>
+          <Button icon={<SettingOutlined />} type="primary">
+            Settings
+          </Button>
+        </Space>
+      </div>
+      
+      {/* Alertes et Notifications */}
+      {stats?.alerts && stats.alerts.length > 0 && (
+        <div className="dashboard-alerts">
+          {stats.alerts.map((alert, index) => (
+            <Alert
+              key={index}
+              message={alert.title}
+              description={alert.message}
+              type={alert.type}
+              showIcon
+              closable
+            />
+          ))}
+        </div>
+      )}
+      
+      {/* Grille de KPI */}
+      <KpiGrid stats={stats} />
+      
+      {/* Section Principale */}
+      <Row gutter={[16, 16]} className="dashboard-main">
+        {/* Colonne Gauche - Graphiques */}
+        <Col xs={24} lg={16}>
+          <Card 
+            title="Performance Overview" 
+            extra={
+              <Button type="link" size="small">
+                View Details
+              </Button>
+            }
+          >
+            <Tabs activeKey={activeTab} onChange={handleTabChange}>
+              <TabPane tab="Equity Curve" key="equity">
+                <ChartSection 
+                  type="equity" 
+                  data={metrics?.equityCurve || []} 
+                />
+              </TabPane>
+              <TabPane tab="Daily P&L" key="pnl">
+                <ChartSection 
+                  type="pnl" 
+                  data={metrics?.dailyPnL || []} 
+                />
+              </TabPane>
+              <TabPane tab="Win Rate" key="winrate">
+                <ChartSection 
+                  type="winRate" 
+                  data={metrics?.winRateHistory || []} 
+                />
+              </TabPane>
+            </Tabs>
+          </Card>
+          
+          {/* Section Robots */}
+          <Card 
+            title="Active Robots" 
+            className="mt-16"
+            extra={
+              <Button type="link" size="small" href="/robot">
+                Manage Robots
+              </Button>
+            }
+          >
+            <RobotStatusWidget robots={robots} />
+          </Card>
+        </Col>
+        
+        {/* Colonne Droite - Actions et Activités */}
+        <Col xs={24} lg={8}>
+          {/* Actions Rapides */}
+          <Card title="Quick Actions" className="mb-16">
+            <QuickActions />
+          </Card>
+          
+          {/* Vue d'ensemble du Marché */}
+          <Card title="Market Overview" className="mb-16">
+            <MarketOverview />
+          </Card>
+          
+          {/* Activité Récente */}
+          <Card title="Recent Activity">
+            <RecentActivity activities={stats?.recentActivities || []} />
+          </Card>
+        </Col>
+      </Row>
+      
+      {/* Section Inférieure - Statistiques Détaillées */}
+      <Row gutter={[16, 16]} className="mt-16">
+        <Col xs={24} md={8}>
+          <Card title="Risk Metrics">
+            <div className="risk-metrics">
+              <Statistic 
+                title="Max Drawdown" 
+                value={metrics?.maxDrawdown || 0} 
+                suffix="%" 
+                valueStyle={{ 
+                  color: (metrics?.maxDrawdown || 0) < -10 ? '#cf1322' : '#3f8600' 
+                }}
+              />
+              <Progress 
+                percent={Math.abs(metrics?.maxDrawdown || 0)} 
+                strokeColor={(metrics?.maxDrawdown || 0) < -10 ? '#ff4d4f' : '#52c41a'}
+                status="active"
+              />
+              
+              <div className="mt-24">
+                <Statistic 
+                  title="Sharpe Ratio" 
+                  value={metrics?.sharpeRatio || 0} 
+                  precision={2}
+                  valueStyle={{ 
+                    color: (metrics?.sharpeRatio || 0) > 1 ? '#3f8600' : '#cf1322' 
+                  }}
+                />
+              </div>
+              
+              <div className="mt-24">
+                <Statistic 
+                  title="Profit Factor" 
+                  value={metrics?.profitFactor || 0} 
+                  precision={2}
+                  valueStyle={{ 
+                    color: (metrics?.profitFactor || 0) > 1.5 ? '#3f8600' : 
+                           (metrics?.profitFactor || 0) > 1 ? '#faad14' : '#cf1322' 
+                  }}
+                />
+              </div>
+            </div>
+          </Card>
+        </Col>
+        
+        <Col xs={24} md={8}>
+          <Card title="Trading Statistics">
+            <div className="trading-stats">
+              <Row gutter={[16, 16]}>
+                <Col span={12}>
+                  <Statistic 
+                    title="Total Trades" 
+                    value={metrics?.totalTrades || 0} 
+                  />
+                </Col>
+                <Col span={12}>
+                  <Statistic 
+                    title="Win Rate" 
+                    value={metrics?.winRate || 0} 
+                    suffix="%" 
+                  />
+                </Col>
+                <Col span={12}>
+                  <Statistic 
+                    title="Avg Win" 
+                    value={metrics?.averageWin || 0} 
+                    prefix="$" 
+                  />
+                </Col>
+                <Col span={12}>
+                  <Statistic 
+                    title="Avg Loss" 
+                    value={metrics?.averageLoss || 0} 
+                    prefix="$" 
+                  />
+                </Col>
+                <Col span={12}>
+                  <Statistic 
+                    title="Profit/Loss Ratio" 
+                    value={metrics?.profitLossRatio || 0} 
+                    precision={2}
+                  />
+                </Col>
+                <Col span={12}>
+                  <Statistic 
+                    title="Expectancy" 
+                    value={metrics?.expectancy || 0} 
+                    prefix="$" 
+                  />
+                </Col>
+              </Row>
+            </div>
+          </Card>
+        </Col>
+        
+        <Col xs={24} md={8}>
+          <Card title="System Status">
+            <div className="system-status">
+              <div className="status-item">
+                <span className="label">API Status:</span>
+                <Tag color="green">Online</Tag>
+              </div>
+              <div className="status-item">
+                <span className="label">MT5 Connection:</span>
+                <Tag color={stats?.mt5Connected ? "green" : "red"}>
+                  {stats?.mt5Connected ? "Connected" : "Disconnected"}
+                </Tag>
+              </div>
+              <div className="status-item">
+                <span className="label">Last Update:</span>
+                <span className="value">
+                  {new Date().toLocaleTimeString()}
+                </span>
+              </div>
+              <div className="status-item">
+                <span className="label">Uptime:</span>
+                <span className="value">99.8%</span>
+              </div>
+              
+              <div className="mt-24">
+                <Button 
+                  type="primary" 
+                  block 
+                  href="/robot"
+                  icon={<RobotOutlined />}
+                >
+                  Launch New Robot
+                </Button>
+              </div>
+              
+              <div className="mt-8">
+                <Button 
+                  block 
+                  href="/trading"
+                  icon={<LineChartOutlined />}
+                >
+                  Open Trading Terminal
+                </Button>
+              </div>
+            </div>
+          </Card>
+        </Col>
+      </Row>
+      
+      {/* CSS inline pour cet exemple */}
+      <style jsx>{`
+        .dashboard-page {
+          padding: 24px;
+        }
+        
+        .dashboard-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 24px;
+        }
+        
+        .welcome-section h1 {
+          margin: 0;
+          font-size: 24px;
+          font-weight: 600;
+        }
+        
+        .welcome-section .subtitle {
+          margin: 4px 0 0 0;
+          color: #666;
+        }
+        
+        .dashboard-alerts {
+          margin-bottom: 24px;
+        }
+        
+        .dashboard-alerts :global(.ant-alert) {
+          margin-bottom: 8px;
+        }
+        
+        .mt-8 { margin-top: 8px; }
+        .mt-16 { margin-top: 16px; }
+        .mt-24 { margin-top: 24px; }
+        .mb-16 { margin-bottom: 16px; }
+        
+        .risk-metrics,
+        .trading-stats,
+        .system-status {
+          padding: 8px;
+        }
+        
+        .status-item {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          margin-bottom: 12px;
+          padding: 8px 0;
+          border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .status-item:last-child {
+          border-bottom: none;
+        }
+        
+        .status-item .label {
+          font-weight: 500;
+          color: #666;
+        }
+        
+        .status-item .value {
+          font-weight: 600;
+          color: #333;
+        }
+        
+        .dashboard-loading {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          height: 400px;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default DashboardPage;
+4.2 Robot Hub avec Intégration MT5
+typescript
+// RobotPage.tsx - Page Robot Hub complète
+import React, { useState, useEffect, useRef } from 'react';
+import { useParams, useHistory } from 'react-router-dom';
+import { 
+  Row, 
+  Col, 
+  Card, 
+  Tabs, 
+  Button, 
+  Statistic, 
+  Progress, 
+  Tag,
+  Alert,
+  Modal,
+  Spin,
+  Space,
+  Switch,
+  Tooltip,
+  Dropdown,
+  Menu
+} from 'antd';
+import {
+  PlayCircleOutlined,
+  PauseCircleOutlined,
+  StopOutlined,
+  SettingOutlined,
+  HistoryOutlined,
+  BarChartOutlined,
+  FileTextOutlined,
+  CodeOutlined,
+  WarningOutlined,
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  MoreOutlined,
+  RocketOutlined,
+  ThunderboltOutlined
+} from '@ant-design/icons';
+
+// Components
+import MT5Widget from '../../features/robot/components/MT5Embed/MT5Widget';
+import RobotStatus from '../../features/robot/components/RobotDashboard/RobotStatus';
+import RobotControls from '../../features/robot/components/RobotDashboard/RobotControls';
+import RobotMetrics from '../../features/robot/components/RobotDashboard/RobotMetrics';
+import LiveTradesFeed from '../../features/robot/components/RobotAnalytics/LiveTradesFeed';
+import RobotLogs from '../../features/robot/components/RobotAnalytics/RobotLogs';
+import BacktestInterface from '../../features/robot/components/RobotAnalytics/BacktestResults';
+import ConfigurationPanel from '../../features/robot/components/RobotConfig/ConfigurationPanel';
+
+// Services
+import { robotService } from '../../features/robot/services/robotService';
+import { useRobotStatus } from '../../features/robot/hooks/useRobotStatus';
+import { useRobotControl } from '../../features/robot/hooks/useRobotControl';
+import { useRobotAnalytics } from '../../features/robot/hooks/useRobotAnalytics';
+
+// Types
+import { Robot, RobotStatus as RobotStatusType } from '../../features/robot/types/robot.types';
+
+const { TabPane } = Tabs;
+const { confirm } = Modal;
+
+interface RouteParams {
+  id?: string;
+}
+
+const RobotPage: React.FC = () => {
+  const { id } = useParams<RouteParams>();
+  const history = useHistory();
+  
+  const [robot, setRobot] = useState<Robot | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [configModalVisible, setConfigModalVisible] = useState(false);
+  const [backtestModalVisible, setBacktestModalVisible] = useState(false);
+  const [logsModalVisible, setLogsModalVisible] = useState(false);
+  
+  // Custom hooks
+  const { status, isLoading: statusLoading } = useRobotStatus(id || '');
+  const { 
+    startRobot, 
+    stopRobot, 
+    pauseRobot, 
+    restartRobot,
+    isProcessing 
+  } = useRobotControl(id || '');
+  const { 
+    analytics, 
+    isLoading: analyticsLoading 
+  } = useRobotAnalytics(id || '');
+  
+  const webSocketRef = useRef<WebSocket | null>(null);
+  
+  // Charger les données du robot
+  useEffect(() => {
+    if (id) {
+      loadRobotData(id);
+      connectWebSocket(id);
+    } else {
+      // Si pas d'ID, rediriger vers la liste des robots
+      history.push('/robot');
+    }
+    
+    return () => {
+      disconnectWebSocket();
+    };
+  }, [id]);
+  
+  const loadRobotData = async (robotId: string) => {
+    try {
+      setLoading(true);
+      const robotData = await robotService.getRobot(robotId);
+      setRobot(robotData);
+    } catch (error) {
+      console.error('Failed to load robot data:', error);
+      history.push('/robot');
+    } finally {
+      setLoading(false);
+    }
+  };
+  
+  const connectWebSocket = (robotId: string) => {
+    const wsUrl = `wss://${window.location.host}/ws/robot/${robotId}`;
+    const ws = new WebSocket(wsUrl);
+    
+    ws.onopen = () => {
+      console.log('WebSocket connected for robot:', robotId);
+      // Authentifier la connexion
+      ws.send(JSON.stringify({
+        type: 'auth',
+        token: localStorage.getItem('auth_token')
+      }));
+    };
+    
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      handleWebSocketMessage(data);
+    };
+    
+    ws.onclose = () => {
+      console.log('WebSocket disconnected');
+      // Tentative de reconnexion
+      setTimeout(() => connectWebSocket(robotId), 5000);
+    };
+    
+    webSocketRef.current = ws;
+  };
+  
+  const disconnectWebSocket = () => {
+    if (webSocketRef.current) {
+      webSocketRef.current.close();
+      webSocketRef.current = null;
+    }
+  };
+  
+  const handleWebSocketMessage = (data: any) => {
+    switch (data.type) {
+      case 'status_update':
+        // Mettre à jour le statut du robot
+        if (robot) {
+          setRobot(prev => prev ? { ...prev, status: data.status } : null);
+        }
+        break;
+        
+      case 'trade_executed':
+        // Ajouter le trade à la liste
+        // Peut déclencher une notification
+        break;
+        
+      case 'error_occurred':
+        // Afficher une alerte d'erreur
+        showErrorAlert(data.error);
+        break;
+        
+      case 'metrics_update':
+        // Mettre à jour les métriques
+        break;
+    }
+  };
+  
+  const showErrorAlert = (error: string) => {
+    Modal.error({
+      title: 'Robot Error',
+      content: error,
+      okText: 'Dismiss'
+    });
+  };
+  
+  const handleStartRobot = async () => {
+    try {
+      await startRobot();
+      Modal.success({
+        title: 'Robot Started',
+        content: 'The robot has been successfully started.',
+        okText: 'OK'
+      });
+    } catch (error) {
+      Modal.error({
+        title: 'Start Failed',
+        content: 'Failed to start the robot. Please try again.',
+        okText: 'OK'
+      });
+    }
+  };
+  
+  const handleStopRobot = () => {
+    confirm({
+      title: 'Stop Robot?',
+      content: 'Are you sure you want to stop this robot? All open trades will be managed according to your settings.',
+      okText: 'Yes, Stop',
+      okType: 'danger',
+      cancelText: 'Cancel',
+      onOk: async () => {
+        try {
+          await stopRobot();
+          Modal.success({
+            title: 'Robot Stopped',
+            content: 'The robot has been successfully stopped.',
+            okText: 'OK'
+          });
+        } catch (error) {
+          Modal.error({
+            title: 'Stop Failed',
+            content: 'Failed to stop the robot.',
+            okText: 'OK'
+          });
+        }
+      }
+    });
+  };
+  
+  const handlePauseRobot = async () => {
+    try {
+      await pauseRobot();
+      Modal.success({
+        title: 'Robot Paused',
+        content: 'The robot has been paused. No new trades will be opened.',
+        okText: 'OK'
+      });
+    } catch (error) {
+      Modal.error({
+        title: 'Pause Failed',
+        content: 'Failed to pause the robot.',
+        okText: 'OK'
+      });
+    }
+  };
+  
+  const handleRestartRobot = async () => {
+    try {
+      await restartRobot();
+      Modal.success({
+        title: 'Robot Restarted',
+        content: 'The robot has been successfully restarted.',
+        okText: 'OK'
+      });
+    } catch (error) {
+      Modal.error({
+        title: 'Restart Failed',
+        content: 'Failed to restart the robot.',
+        okText: 'OK'
+      });
+    }
+  };
+  
+  const getStatusColor = (status: RobotStatusType) => {
+    switch (status) {
+      case 'active': return 'green';
+      case 'inactive': return 'default';
+      case 'paused': return 'orange';
+      case 'error': return 'red';
+      case 'maintenance': return 'blue';
+      default: return 'default';
+    }
+  };
+  
+  const getStatusIcon = (status: RobotStatusType) => {
+    switch (status) {
+      case 'active': return <PlayCircleOutlined style={{ color: '#52c41a' }} />;
+      case 'inactive': return <StopOutlined style={{ color: '#d9d9d9' }} />;
+      case 'paused': return <PauseCircleOutlined style={{ color: '#fa8c16' }} />;
+      case 'error': return <CloseCircleOutlined style={{ color: '#ff4d4f' }} />;
+      case 'maintenance': return <SettingOutlined style={{ color: '#1890ff' }} />;
+      default: return null;
+    }
+  };
+  
+  const moreActionsMenu = (
+    <Menu>
+      <Menu.Item key="backtest" onClick={() => setBacktestModalVisible(true)}>
+        <BarChartOutlined /> Run Backtest
+      </Menu.Item>
+      <Menu.Item key="logs" onClick={() => setLogsModalVisible(true)}>
+        <FileTextOutlined /> View Logs
+      </Menu.Item>
+      <Menu.Item key="export">
+        <CodeOutlined /> Export Config
+      </Menu.Item>
+      <Menu.Divider />
+      <Menu.Item key="duplicate">
+        <RocketOutlined /> Duplicate Robot
+      </Menu.Item>
+    </Menu>
+  );
+  
+  if (loading) {
+    return (
+      <div className="robot-loading">
+        <Spin size="large" tip="Loading robot..." />
+      </div>
+    );
+  }
+  
+  if (!robot) {
+    return (
+      <Alert
+        message="Robot Not Found"
+        description="The requested robot could not be found."
+        type="error"
+        showIcon
+      />
+    );
+  }
+  
+  return (
+    <div className="robot-page">
+      {/* En-tête du Robot */}
+      <div className="robot-header">
+        <div className="robot-info">
+          <div className="robot-title">
+            <h1>{robot.name}</h1>
+            <Tag 
+              color={getStatusColor(robot.status)} 
+              icon={getStatusIcon(robot.status)}
+            >
+              {robot.status.toUpperCase()}
+            </Tag>
+            <span className="robot-version">v{robot.version}</span>
+          </div>
+          
+          <div className="robot-meta">
+            <span className="meta-item">
+              <strong>ID:</strong> {robot.id}
+            </span>
+            <span className="meta-item">
+              <strong>Created:</strong> {new Date(robot.createdAt).toLocaleDateString()}
+            </span>
+            <span className="meta-item">
+              <strong>Account:</strong> {robot.tradingAccountId}
+            </span>
+          </div>
+        </div>
+        
+        <Space>
+          <Dropdown overlay={moreActionsMenu} placement="bottomRight">
+            <Button icon={<MoreOutlined />} />
+          </Dropdown>
+          
+          <Button 
+            icon={<SettingOutlined />} 
+            onClick={() => setConfigModalVisible(true)}
+          >
+            Configure
+          </Button>
+          
+          {robot.status === 'active' ? (
+            <Button 
+              danger 
+              icon={<PauseCircleOutlined />}
+              onClick={handlePauseRobot}
+              loading={isProcessing}
+            >
+              Pause
+            </Button>
+          ) : (
+            <Button 
+              type="primary" 
+              icon={<PlayCircleOutlined />}
+              onClick={handleStartRobot}
+              loading={isProcessing}
+              disabled={robot.status === 'error'}
+            >
+              Start
+            </Button>
+          )}
+        </Space>
+      </div>
+      
+      {/* Alertes du Robot */}
+      {robot.status === 'error' && robot.errorMessage && (
+        <Alert
+          message="Robot Error"
+          description={robot.errorMessage}
+          type="error"
+          showIcon
+          action={
+            <Button size="small" type="primary" onClick={handleRestartRobot}>
+              Restart
+            </Button>
+          }
+          className="mb-16"
+        />
+      )}
+      
+      {/* Contrôles Rapides */}
+      <RobotControls
+        robot={robot}
+        onStart={handleStartRobot}
+        onStop={handleStopRobot}
+        onPause={handlePauseRobot}
+        onRestart={handleRestartRobot}
+        isProcessing={isProcessing}
+      />
+      
+      {/* Onglets Principaux */}
+      <Tabs 
+        activeKey={activeTab} 
+        onChange={setActiveTab}
+        className="robot-tabs"
+      >
+        <TabPane tab="Dashboard" key="dashboard">
+          <Row gutter={[16, 16]}>
+            {/* Métriques */}
+            <Col span={24}>
+              <RobotMetrics 
+                robot={robot} 
+                analytics={analytics} 
+                loading={analyticsLoading}
+              />
+            </Col>
+            
+            {/* MT5 Widget */}
+            <Col xs={24} lg={16}>
+              <Card 
+                title="Trading Terminal" 
+                extra={
+                  <Tooltip title="Full Screen">
+                    <Button 
+                      type="link" 
+                      size="small"
+                      onClick={() => window.open(`/trading?robot=${robot.id}`, '_blank')}
+                    >
+                      Expand
+                    </Button>
+                  </Tooltip>
+                }
+              >
+                <MT5Widget
+                  robotId={robot.id}
+                  accountId={robot.tradingAccountId}
+                  height={500}
+                />
+              </Card>
+            </Col>
+            
+            {/* Informations du Robot */}
+            <Col xs={24} lg={8}>
+              <RobotStatus 
+                robot={robot} 
+                status={status} 
+                loading={statusLoading}
+              />
+            </Col>
+          </Row>
+        </TabPane>
+        
+        <TabPane tab="Live Trades" key="trades">
+          <LiveTradesFeed robotId={robot.id} />
+        </TabPane>
+        
+        <TabPane tab="Analytics" key="analytics">
+          <BacktestInterface robotId={robot.id} />
+        </TabPane>
+        
+        <TabPane tab="Logs" key="logs">
+          <RobotLogs robotId={robot.id} />
+        </TabPane>
+        
+        <TabPane tab="Configuration" key="config">
+          <ConfigurationPanel 
+            robotId={robot.id} 
+            initialConfig={robot.configuration}
+          />
+        </TabPane>
+      </Tabs>
+      
+      {/* Modals */}
+      <Modal
+        title="Robot Configuration"
+        visible={configModalVisible}
+        onCancel={() => setConfigModalVisible(false)}
+        width={800}
+        footer={null}
+      >
+        <ConfigurationPanel 
+          robotId={robot.id} 
+          initialConfig={robot.configuration}
+          onSave={() => setConfigModalVisible(false)}
+        />
+      </Modal>
+      
+      <Modal
+        title="Backtest Results"
+        visible={backtestModalVisible}
+        onCancel={() => setBacktestModalVisible(false)}
+        width={1200}
+        footer={null}
+      >
+        <BacktestInterface robotId={robot.id} />
+      </Modal>
+      
+      <Modal
+        title="Robot Logs"
+        visible={logsModalVisible}
+        onCancel={() => setLogsModalVisible(false)}
+        width={1000}
+        footer={null}
+      >
+        <RobotLogs robotId={robot.id} />
+      </Modal>
+      
+      {/* CSS */}
+      <style jsx>{`
+        .robot-page {
+          padding: 24px;
+        }
+        
+        .robot-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: flex-start;
+          margin-bottom: 24px;
+          padding-bottom: 16px;
+          border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .robot-info {
+          flex: 1;
+        }
+        
+        .robot-title {
+          display: flex;
+          align-items: center;
+          margin-bottom: 8px;
+        }
+        
+        .robot-title h1 {
+          margin: 0 12px 0 0;
+          font-size: 24px;
+          font-weight: 600;
+        }
+        
+        .robot-version {
+          margin-left: 12px;
+          color: #666;
+          font-size: 14px;
+        }
+        
+        .robot-meta {
+          display: flex;
+          gap: 16px;
+          flex-wrap: wrap;
+        }
+        
+        .meta-item {
+          padding: 4px 8px;
+          background: #f5f5f5;
+          border-radius: 4px;
+          font-size: 12px;
+        }
+        
+        .meta-item strong {
+          margin-right: 4px;
+        }
+        
+        .mb-16 {
+          margin-bottom: 16px;
+        }
+        
+        .robot-loading {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          height: 400px;
+        }
+        
+        .robot-tabs :global(.ant-tabs-nav) {
+          margin-bottom: 16px;
+        }
+        
+        @media (max-width: 768px) {
+          .robot-header {
+            flex-direction: column;
+            gap: 16px;
+          }
+          
+          .robot-title {
+            flex-wrap: wrap;
+            gap: 8px;
+          }
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default RobotPage;
+4.3 Service de Génération de Signaux RSI
+python
+# rsi_signal_service.py - Service de génération de signaux RSI
+import asyncio
+import numpy as np
+import pandas as pd
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Tuple
+from dataclasses import dataclass
+from enum import Enum
+import talib
+import logging
+from redis import Redis
+from sqlalchemy.orm import Session
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+class SignalType(Enum):
+    STRONG_BUY = "strong_buy"
+    BUY = "buy"
+    NEUTRAL = "neutral"
+    SELL = "sell"
+    STRONG_SELL = "strong_sell"
+
+@dataclass
+class Signal:
+    symbol: str
+    signal_type: SignalType
+    timeframe: str
+    entry_price: float
+    take_profit: float
+    stop_loss: float
+    confidence: float
+    rsi_value: float
+    timestamp: datetime
+    expiration: datetime
+
+class RSISignalService:
+    def __init__(self, db_session: Session, redis_client: Redis):
+        self.db_session = db_session
+        self.redis = redis_client
+        
+        # Configuration RSI
+        self.rsi_period = 14
+        self.overbought = 70
+        self.oversold = 30
+        self.strong_overbought = 80
+        self.strong_oversold = 20
+        
+        # Paramètres de trading
+        self.default_take_profit_pips = 50
+        self.default_stop_loss_pips = 30
+        self.min_confidence = 60  # Niveau de confiance minimum
+        
+    async def generate_signal(self, symbol: str, timeframe: str, price_data: pd.DataFrame) -> Optional[Signal]:
+        """
+        Générer un signal basé sur RSI
+        """
+        try:
+            # 1. Calculer RSI
+            rsi_values = self.calculate_rsi(price_data['close'])
+            if len(rsi_values) == 0:
+                return None
+            
+            current_rsi = rsi_values[-1]
+            previous_rsi = rsi_values[-2] if len(rsi_values) > 1 else current_rsi
+            
+            # 2. Déterminer le type de signal
+            signal_type, confidence = self.analyze_rsi_signal(
+                current_rsi, 
+                previous_rsi,
+                price_data
+            )
+            
+            if signal_type == SignalType.NEUTRAL or confidence < self.min_confidence:
+                return None
+            
+            # 3. Calculer les niveaux de prix
+            current_price = price_data['close'].iloc[-1]
+            entry_price, take_profit, stop_loss = self.calculate_price_levels(
+                signal_type, 
+                current_price,
+                price_data
+            )
+            
+            # 4. Créer le signal
+            signal = Signal(
+                symbol=symbol,
+                signal_type=signal_type,
+                timeframe=timeframe,
+                entry_price=entry_price,
+                take_profit=take_profit,
+                stop_loss=stop_loss,
+                confidence=confidence,
+                rsi_value=current_rsi,
+                timestamp=datetime.utcnow(),
+                expiration=datetime.utcnow() + timedelta(hours=4)  # Expire dans 4 heures
+            )
+            
+            # 5. Valider le signal
+            if await self.validate_signal(signal, price_data):
+                return signal
+            
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error generating signal for {symbol}: {e}")
+            return None
+    
+    def calculate_rsi(self, prices: pd.Series) -> np.ndarray:
+        """
+        Calculer l'indicateur RSI
+        """
+        try:
+            rsi = talib.RSI(prices.values, timeperiod=self.rsi_period)
+            return rsi
+        except Exception as e:
+            logger.error(f"Error calculating RSI: {e}")
+            return np.array([])
+    
+    def analyze_rsi_signal(self, current_rsi: float, previous_rsi: float, price_data: pd.DataFrame) -> Tuple[SignalType, float]:
+        """
+        Analyser les valeurs RSI pour générer un signal
+        """
+        # Configuration
+        rsi_swing_threshold = 5  # Différence minimale pour considérer un swing
+        volume_threshold = 1.5   # Multiplicateur de volume
+        trend_strength = self.calculate_trend_strength(price_data)
+        
+        # Données de prix
+        current_price = price_data['close'].iloc[-1]
+        previous_price = price_data['close'].iloc[-2] if len(price_data) > 1 else current_price
+        current_volume = price_data['volume'].iloc[-1] if 'volume' in price_data.columns else 1
+        avg_volume = price_data['volume'].rolling(20).mean().iloc[-1] if 'volume' in price_data.columns else 1
+        
+        # Calcul de la confiance de base
+        confidence = 50  # Confiance de base
+        
+        # Ajuster la confiance basée sur la force de la tendance
+        confidence += trend_strength * 10
+        
+        # Ajuster basé sur le volume
+        if current_volume > avg_volume * volume_threshold:
+            confidence += 15
+        
+        # Ajuster basé sur la volatilité
+        volatility = self.calculate_volatility(price_data)
+        if volatility > 0.01:  # Haute volatilité
+            confidence -= 10
+        
+        # Déterminer le signal basé sur RSI
+        signal_type = SignalType.NEUTRAL
+        
+        # Fort achat (RSI < 20 et remontant)
+        if current_rsi < self.strong_oversold and current_rsi > previous_rsi:
+            signal_type = SignalType.STRONG_BUY
+            confidence += 25
+            # Bonus si divergence haussière
+            if self.detect_bullish_divergence(price_data):
+                confidence += 15
+        
+        # Achat (RSI < 30 et remontant)
+        elif current_rsi < self.oversold and current_rsi > previous_rsi:
+            signal_type = SignalType.BUY
+            confidence += 20
+        
+        # Fort vente (RSI > 80 et descendant)
+        elif current_rsi > self.strong_overbought and current_rsi < previous_rsi:
+            signal_type = SignalType.STRONG_SELL
+            confidence += 25
+            # Bonus si divergence baissière
+            if self.detect_bearish_divergence(price_data):
+                confidence += 15
+        
+        # Vente (RSI > 70 et descendant)
+        elif current_rsi > self.overbought and current_rsi < previous_rsi:
+            signal_type = SignalType.SELL
+            confidence += 20
+        
+        # Ajustement pour les mouvements de swing
+        rsi_swing = abs(current_rsi - previous_rsi)
+        if rsi_swing > rsi_swing_threshold:
+            # Swing important augmente la confiance
+            confidence += min(rsi_swing, 20)
+        
+        # Ajustement pour la position du prix par rapport aux bandes de Bollinger
+        bollinger_position = self.get_bollinger_position(price_data)
+        if signal_type in [SignalType.BUY, SignalType.STRONG_BUY]:
+            if bollinger_position == 'lower':
+                confidence += 10
+            elif bollinger_position == 'upper':
+                confidence -= 15
+        elif signal_type in [SignalType.SELL, SignalType.STRONG_SELL]:
+            if bollinger_position == 'upper':
+                confidence += 10
+            elif bollinger_position == 'lower':
+                confidence -= 15
+        
+        # Limiter la confiance entre 0 et 100
+        confidence = max(0, min(100, confidence))
+        
+        return signal_type, confidence
+    
+    def calculate_price_levels(self, signal_type: SignalType, current_price: float, 
+                              price_data: pd.DataFrame) -> Tuple[float, float, float]:
+        """
+        Calculer les niveaux de prix pour l'ordre
+        """
+        # Calculer la volatilité pour les stops dynamiques
+        atr = self.calculate_atr(price_data)
+        volatility_multiplier = 1.5
+        
+        if signal_type in [SignalType.BUY, SignalType.STRONG_BUY]:
+            # Signal d'achat
+            entry_price = current_price
+            
+            # Take Profit basé sur ATR ou pips fixes
+            if atr > 0:
+                take_profit = entry_price + (atr * volatility_multiplier)
+            else:
+                take_profit = entry_price + (self.default_take_profit_pips * 0.0001)
+            
+            # Stop Loss
+            if atr > 0:
+                stop_loss = entry_price - (atr * volatility_multiplier)
+            else:
+                stop_loss = entry_price - (self.default_stop_loss_pips * 0.0001)
+        
+        else:  # Vente
+            entry_price = current_price
+            
+            # Take Profit
+            if atr > 0:
+                take_profit = entry_price - (atr * volatility_multiplier)
+            else:
+                take_profit = entry_price - (self.default_take_profit_pips * 0.0001)
+            
+            # Stop Loss
+            if atr > 0:
+                stop_loss = entry_price + (atr * volatility_multiplier)
+            else:
+                stop_loss = entry_price + (self.default_stop_loss_pips * 0.0001)
+        
+        # Arrondir aux décimales appropriées
+        decimal_places = self.get_decimal_places(current_price)
+        entry_price = round(entry_price, decimal_places)
+        take_profit = round(take_profit, decimal_places)
+        stop_loss = round(stop_loss, decimal_places)
+        
+        return entry_price, take_profit, stop_loss
+    
+    async def validate_signal(self, signal: Signal, price_data: pd.DataFrame) -> bool:
+        """
+        Valider un signal avant envoi
+        """
+        validation_checks = []
+        
+        # 1. Vérifier la force de la tendance
+        trend_strength = self.calculate_trend_strength(price_data)
+        validation_checks.append(trend_strength > 0.3)
+        
+        # 2. Vérifier la volatilité
+        volatility = self.calculate_volatility(price_data)
+        validation_checks.append(volatility < 0.03)  # Pas trop volatile
+        
+        # 3. Vérifier le spread
+        spread = self.calculate_spread(price_data)
+        validation_checks.append(spread < 0.0005)  # Spread acceptable
+        
+        # 4. Vérifier la liquidité (via volume)
+        if 'volume' in price_data.columns:
+            current_volume = price_data['volume'].iloc[-1]
+            avg_volume = price_data['volume'].rolling(20).mean().iloc[-1]
+            validation_checks.append(current_volume > avg_volume * 0.5)
+        
+        # 5. Vérifier le risque/récompense
+        if signal.signal_type in [SignalType.BUY, SignalType.STRONG_BUY]:
+            risk = signal.entry_price - signal.stop_loss
+            reward = signal.take_profit - signal.entry_price
+        else:
+            risk = signal.stop_loss - signal.entry_price
+            reward = signal.entry_price - signal.take_profit
+        
+        if risk > 0:
+            reward_risk_ratio = reward / risk
+            validation_checks.append(reward_risk_ratio >= 1.5)
+        
+        # 6. Vérifier les niveaux de support/résistance
+        support_resistance_check = self.check_support_resistance(
+            signal.entry_price, 
+            price_data
+        )
+        validation_checks.append(support_resistance_check)
+        
+        # Le signal est valide si au moins 80% des checks passent
+        valid_checks = sum(validation_checks)
+        total_checks = len(validation_checks)
+        
+        return (valid_checks / total_checks) >= 0.8
+    
+    # Méthodes utilitaires
+    def calculate_trend_strength(self, price_data: pd.DataFrame) -> float:
+        """
+        Calculer la force de la tendance
+        """
+        try:
+            # Utiliser ADX pour la force de la tendance
+            if len(price_data) >= 14:
+                high = price_data['high'].values
+                low = price_data['low'].values
+                close = price_data['close'].values
+                
+                adx = talib.ADX(high, low, close, timeperiod=14)
+                if len(adx) > 0 and not np.isnan(adx[-1]):
+                    return min(adx[-1] / 100, 1.0)  # Normaliser entre 0 et 1
+            
+            # Fallback: utiliser la pente de la moyenne mobile
+            ma20 = price_data['close'].rolling(20).mean()
+            if len(ma20) >= 2:
+                slope = (ma20.iloc[-1] - ma20.iloc[-2]) / ma20.iloc[-2]
+                return abs(slope)
+            
+            return 0.5
+            
+        except Exception as e:
+            logger.error(f"Error calculating trend strength: {e}")
+            return 0.5
+    
+    def calculate_volatility(self, price_data: pd.DataFrame) -> float:
+        """
+        Calculer la volatilité (ATR normalisé)
+        """
+        try:
+            if len(price_data) >= 14:
+                high = price_data['high'].values
+                low = price_data['low'].values
+                close = price_data['close'].values
+                
+                atr = talib.ATR(high, low, close, timeperiod=14)
+                if len(atr) > 0 and not np.isnan(atr[-1]):
+                    current_price = close[-1]
+                    return atr[-1] / current_price
+            
+            return 0.01
+            
+        except Exception as e:
+            logger.error(f"Error calculating volatility: {e}")
+            return 0.01
+    
+    def calculate_atr(self, price_data: pd.DataFrame) -> float:
+        """
+        Calculer l'Average True Range
+        """
+        try:
+            if len(price_data) >= 14:
+                high = price_data['high'].values
+                low = price_data['low'].values
+                close = price_data['close'].values
+                
+                atr = talib.ATR(high, low, close, timeperiod=14)
+                if len(atr) > 0 and not np.isnan(atr[-1]):
+                    return atr[-1]
+            
+            return 0.0
+            
+        except Exception as e:
+            logger.error(f"Error calculating ATR: {e}")
+            return 0.0
+    
+    def calculate_spread(self, price_data: pd.DataFrame) -> float:
+        """
+        Calculer le spread moyen
+        """
+        try:
+            if 'spread' in price_data.columns:
+                return price_data['spread'].iloc[-1]
+            elif 'ask' in price_data.columns and 'bid' in price_data.columns:
+                return price_data['ask'].iloc[-1] - price_data['bid'].iloc[-1]
+            else:
+                return 0.0002  # Valeur par défaut
+            
+        except Exception as e:
+            logger.error(f"Error calculating spread: {e}")
+            return 0.0002
+    
+    def detect_bullish_divergence(self, price_data: pd.DataFrame) -> bool:
+        """
+        Détecter une divergence haussière RSI
+        """
+        try:
+            if len(price_data) < 30:
+                return False
+            
+            close_prices = price_data['close'].values
+            rsi_values = self.calculate_rsi(pd.Series(close_prices))
+            
+            # Rechercher un double creux dans RSI avec creux ascendant
+            # alors que les prix ont un double creux descendant
+            lookback = min(20, len(rsi_values))
+            
+            for i in range(2, lookback):
+                # Vérifier les creux dans RSI
+                if (rsi_values[-i] < rsi_values[-i+1] and 
+                    rsi_values[-i] < rsi_values[-i-1] and
+                    rsi_values[-i] < 40):  # Dans la zone de survente
+                    
+                    # Chercher un creux précédent
+                    for j in range(i+5, min(i+30, len(rsi_values))):
+                        if (rsi_values[-j] < rsi_values[-j+1] and 
+                            rsi_values[-j] < rsi_values[-j-1] and
+                            rsi_values[-j] < 40):
+                            
+                            # Vérifier si RSI fait un creux ascendant
+                            if rsi_values[-i] > rsi_values[-j]:
+                                # Vérifier si les prix font un creux descendant
+                                if close_prices[-i] < close_prices[-j]:
+                                    return True
+            
+            return False
+            
+        except Exception as e:
+            logger.error(f"Error detecting bullish divergence: {e}")
+            return False
+    
+    def detect_bearish_divergence(self, price_data: pd.DataFrame) -> bool:
+        """
+        Détecter une divergence baissière RSI
+        """
+        try:
+            if len(price_data) < 30:
+                return False
+            
+            close_prices = price_data['close'].values
+            rsi_values = self.calculate_rsi(pd.Series(close_prices))
+            
+            # Rechercher un double sommet dans RSI avec sommets descendants
+            # alors que les prix ont un double sommet ascendant
+            lookback = min(20, len(rsi_values))
+            
+            for i in range(2, lookback):
+                # Vérifier les sommets dans RSI
+                if (rsi_values[-i] > rsi_values[-i+1] and 
+                    rsi_values[-i] > rsi_values[-i-1] and
+                    rsi_values[-i] > 60):  # Dans la zone de surachat
+                    
+                    # Chercher un sommet précédent
+                    for j in range(i+5, min(i+30, len(rsi_values))):
+                        if (rsi_values[-j] > rsi_values[-j+1] and 
+                            rsi_values[-j] > rsi_values[-j-1] and
+                            rsi_values[-j] > 60):
+                            
+                            # Vérifier si RSI fait un sommet descendant
+                            if rsi_values[-i] < rsi_values[-j]:
+                                # Vérifier si les prix font un sommet ascendant
+                                if close_prices[-i] > close_prices[-j]:
+                                    return True
+            
+            return False
+            
+        except Exception as e:
+            logger.error(f"Error detecting bearish divergence: {e}")
+            return False
+    
+    def get_bollinger_position(self, price_data: pd.DataFrame) -> str:
+        """
+        Déterminer la position du prix par rapport aux bandes de Bollinger
+        """
+        try:
+            if len(price_data) < 20:
+                return 'middle'
+            
+            close_prices = price_data['close'].values
+            upper, middle, lower = talib.BBANDS(
+                close_prices, 
+                timeperiod=20, 
+                nbdevup=2, 
+                nbdevdn=2
+            )
+            
+            current_price = close_prices[-1]
+            current_upper = upper[-1]
+            current_lower = lower[-1]
+            
+            if current_price > current_upper:
+                return 'upper'
+            elif current_price < current_lower:
+                return 'lower'
+            else:
+                return 'middle'
+                
+        except Exception as e:
+            logger.error(f"Error getting Bollinger position: {e}")
+            return 'middle'
+    
+    def check_support_resistance(self, price: float, price_data: pd.DataFrame) -> bool:
+        """
+        Vérifier si le prix est près d'un niveau de support/résistance
+        """
+        try:
+            close_prices = price_data['close'].values
+            
+            # Identifier les niveaux de pivot
+            lookback = 50
+            if len(close_prices) < lookback:
+                return True
+            
+            recent_prices = close_prices[-lookback:]
+            
+            # Trouver les highs et lows locaux
+            tolerance = 0.002  # 0.2%
+            
+            for i in range(1, len(recent_prices) - 1):
+                # Vérifier les niveaux de résistance (highs locaux)
+                if (recent_prices[i] > recent_prices[i-1] and 
+                    recent_prices[i] > recent_prices[i+1]):
+                    
+                    if abs(price - recent_prices[i]) / recent_prices[i] < tolerance:
+                        return False  # Trop près d'une résistance
+                
+                # Vérifier les niveaux de support (lows locaux)
+                elif (recent_prices[i] < recent_prices[i-1] and 
+                      recent_prices[i] < recent_prices[i+1]):
+                    
+                    if abs(price - recent_prices[i]) / recent_prices[i] < tolerance:
+                        return False  # Trop près d'un support
+            
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error checking support/resistance: {e}")
+            return True
+    
+    def get_decimal_places(self, price: float) -> int:
+        """
+        Déterminer le nombre de décimales approprié pour un symbole
+        """
+        if price >= 1000:
+            return 2
+        elif price >= 100:
+            return 3
+        elif price >= 10:
+            return 4
+        else:
+            return 5
+    
+    async def process_multiple_symbols(self, symbols: List[str], timeframe: str) -> List[Signal]:
+        """
+        Traiter plusieurs symboles pour générer des signaux
+        """
+        signals = []
+        
+        for symbol in symbols:
+            try:
+                # Récupérer les données de prix depuis Redis ou API
+                price_data = await self.get_price_data(symbol, timeframe)
+                if price_data is None or len(price_data) < 50:
+                    continue
+                
+                # Générer le signal
+                signal = await self.generate_signal(symbol, timeframe, price_data)
+                if signal:
+                    signals.append(signal)
+                    
+                    # Stocker dans Redis pour cache
+                    await self.cache_signal(signal)
+                    
+            except Exception as e:
+                logger.error(f"Error processing symbol {symbol}: {e}")
+                continue
+        
+        # Trier par confiance (descendant)
+        signals.sort(key=lambda x: x.confidence, reverse=True)
+        
+        return signals
+    
+    async def get_price_data(self, symbol: str, timeframe: str) -> Optional[pd.DataFrame]:
+        """
+        Récupérer les données de prix
+        """
+        try:
+            # Essayer d'abord depuis Redis
+            cache_key = f"price:{symbol}:{timeframe}"
+            cached_data = await self.redis.get(cache_key)
+            
+            if cached_data:
+                data = json.loads(cached_data)
+                return pd.DataFrame(data)
+            
+            # Sinon, récupérer depuis l'API MT5
+            # TODO: Implémenter la récupération depuis MT5
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error getting price data for {symbol}: {e}")
+            return None
+    
+    async def cache_signal(self, signal: Signal):
+        """
+        Mettre en cache un signal dans Redis
+        """
+        try:
+            signal_key = f"signal:{signal.symbol}:{signal.timeframe}:latest"
+            signal_data = {
+                'symbol': signal.symbol,
+                'signal_type': signal.signal_type.value,
+                'timeframe': signal.timeframe,
+                'entry_price': signal.entry_price,
+                'take_profit': signal.take_profit,
+                'stop_loss': signal.stop_loss,
+                'confidence': signal.confidence,
+                'rsi_value': signal.rsi_value,
+                'timestamp': signal.timestamp.isoformat(),
+                'expiration': signal.expiration.isoformat()
+            }
+            
+            await self.redis.setex(
+                signal_key,
+                3600,  # 1 heure
+                json.dumps(signal_data)
+            )
+            
+        except Exception as e:
+            logger.error(f"Error caching signal: {e}")
+5. Système de Paiement et Abonnements
+5.1 Service de Paiement Stripe Complet
+typescript
+// billingService.ts - Service de paiement Stripe complet
+import Stripe from 'stripe';
+import { v4 as uuidv4 } from 'uuid';
+
+interface SubscriptionPlan {
+  id: string;
+  name: string;
+  price: number;
+  currency: string;
+  interval: 'month' | 'year' | 'lifetime';
+  features: string[];
+  stripePriceId: string;
+}
+
+interface CreateSubscriptionParams {
+  userId: string;
+  planId: string;
+  paymentMethodId: string;
+  couponCode?: string;
+  trialDays?: number;
+}
+
+interface Invoice {
+  id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  invoiceUrl: string;
+  pdfUrl: string;
+  created: number;
+}
+
+class BillingService {
+  private stripe: Stripe;
+  private plans: SubscriptionPlan[];
+  
+  constructor() {
+    this.stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+      apiVersion: '2023-10-16'
+    });
+    
+    this.plans = [
+      {
+        id: 'signals_monthly',
+        name: 'Signals Subscription',
+        price: 150,
+        currency: 'usd',
+        interval: 'month',
+        features: [
+          'Real-time trading signals',
+          'RSI-based entry/exit points',
+          'Email notifications',
+          'Mobile alerts',
+          'Historical signal access'
+        ],
+        stripePriceId: process.env.STRIPE_SIGNALS_PRICE_ID!
+      },
+      {
+        id: 'robot_one_time',
+        name: 'Trading Robot',
+        price: 8000,
+        currency: 'usd',
+        interval: 'lifetime',
+        features: [
+          'RSI-based trading algorithm',
+          'Cloud 24/7 execution',
+          'MT5 integration',
+          'Performance analytics',
+          'Priority support',
+          'Free updates for 1 year'
+        ],
+        stripePriceId: process.env.STRIPE_ROBOT_PRICE_ID!
+      },
+      {
+        id: 'premium_bundle',
+        name: 'Premium Bundle',
+        price: 950,
+        currency: 'usd',
+        interval: 'month',
+        features: [
+          'Everything in Signals',
+          'Basic trading robot',
+          'Advanced analytics',
+          'Custom indicators',
+          'Dedicated account manager'
+        ],
+        stripePriceId: process.env.STRIPE_PREMIUM_PRICE_ID!
+      }
+    ];
+  }
+  
+  async createCustomer(userId: string, email: string, name?: string): Promise<string> {
+    try {
+      const customer = await this.stripe.customers.create({
+        email,
+        name,
+        metadata: {
+          userId,
+          platform: 'trading-platform'
+        }
+      });
+      
+      return customer.id;
+    } catch (error) {
+      console.error('Error creating Stripe customer:', error);
+      throw new Error('Failed to create customer');
+    }
+  }
+  
+  async createSubscription(params: CreateSubscriptionParams): Promise<any> {
+    try {
+      const plan = this.plans.find(p => p.id === params.planId);
+      if (!plan) {
+        throw new Error('Invalid plan ID');
+      }
+      
+      // 1. Créer ou récupérer le client Stripe
+      let stripeCustomerId = await this.getCustomerId(params.userId);
+      if (!stripeCustomerId) {
+        throw new Error('Customer not found');
+      }
+      
+      // 2. Attacher la méthode de paiement au client
+      await this.stripe.paymentMethods.attach(params.paymentMethodId, {
+        customer: stripeCustomerId
+      });
+      
+      // 3. Définir comme méthode de paiement par défaut
+      await this.stripe.customers.update(stripeCustomerId, {
+        invoice_settings: {
+          default_payment_method: params.paymentMethodId
+        }
+      });
+      
+      // 4. Créer l'abonnement
+      const subscriptionParams: Stripe.SubscriptionCreateParams = {
+        customer: stripeCustomerId,
+        items: [{ price: plan.stripePriceId }],
+        payment_behavior: 'default_incomplete',
+        expand: ['latest_invoice.payment_intent'],
+        metadata: {
+          userId: params.userId,
+          planId: params.planId,
+          orderId: uuidv4()
+        }
+      };
+      
+      // Ajouter la période d'essai si spécifiée
+      if (params.trialDays && params.trialDays > 0) {
+        subscriptionParams.trial_period_days = params.trialDays;
+      }
+      
+      // Ajouter le coupon si spécifié
+      if (params.couponCode) {
+        subscriptionParams.coupon = params.couponCode;
+      }
+      
+      const subscription = await this.stripe.subscriptions.create(subscriptionParams);
+      
+      // 5. Créer l'ordre dans la base de données
+      await this.createOrderRecord(params.userId, plan, subscription);
+      
+      // 6. Activer les fonctionnalités pour l'utilisateur
+      await this.activateUserFeatures(params.userId, plan.id);
+      
+      return {
+        subscriptionId: subscription.id,
+        clientSecret: (subscription.latest_invoice as Stripe.Invoice)?.payment_intent?.client_secret,
+        status: subscription.status,
+        currentPeriodStart: subscription.current_period_start,
+        currentPeriodEnd: subscription.current_period_end
+      };
+      
+    } catch (error) {
+      console.error('Error creating subscription:', error);
+      throw error;
+    }
+  }
+  
+  async cancelSubscription(subscriptionId: string, cancelAtPeriodEnd: boolean = true): Promise<any> {
+    try {
+      const subscription = await this.stripe.subscriptions.update(subscriptionId, {
+        cancel_at_period_end: cancelAtPeriodEnd
+      });
+      
+      // Mettre à jour la base de données
+      await this.updateSubscriptionStatus(
+        subscriptionId, 
+        cancelAtPeriodEnd ? 'pending_cancellation' : 'canceled'
+      );
+      
+      return {
+        status: subscription.status,
+        cancelAtPeriodEnd: subscription.cancel_at_period_end,
+        canceledAt: subscription.canceled_at
+      };
+    } catch (error) {
+      console.error('Error canceling subscription:', error);
+      throw error;
+    }
+  }
+  
+  async reactivateSubscription(subscriptionId: string): Promise<any> {
+    try {
+      const subscription = await this.stripe.subscriptions.update(subscriptionId, {
+        cancel_at_period_end: false
+      });
+      
+      await this.updateSubscriptionStatus(subscriptionId, 'active');
+      
+      return {
+        status: subscription.status,
+        cancelAtPeriodEnd: subscription.cancel_at_period_end
+      };
+    } catch (error) {
+      console.error('Error reactivating subscription:', error);
+      throw error;
+    }
+  }
+  
+  async updatePaymentMethod(subscriptionId: string, paymentMethodId: string): Promise<void> {
+    try {
+      const subscription = await this.stripe.subscriptions.retrieve(subscriptionId);
+      
+      // Attacher la nouvelle méthode de paiement
+      await this.stripe.paymentMethods.attach(paymentMethodId, {
+        customer: subscription.customer as string
+      });
+      
+      // Mettre à jour l'abonnement
+      await this.stripe.subscriptions.update(subscriptionId, {
+        default_payment_method: paymentMethodId
+      });
+      
+    } catch (error) {
+      console.error('Error updating payment method:', error);
+      throw error;
+    }
+  }
+  
+  async getInvoices(customerId: string, limit: number = 10): Promise<Invoice[]> {
+    try {
+      const invoices = await this.stripe.invoices.list({
+        customer: customerId,
+        limit
+      });
+      
+      return invoices.data.map(invoice => ({
+        id: invoice.id,
+        amount: invoice.amount_paid / 100,
+        currency: invoice.currency,
+        status: invoice.status || 'paid',
+        invoiceUrl: invoice.hosted_invoice_url || '',
+        pdfUrl: invoice.invoice_pdf || '',
+        created: invoice.created
+      }));
+    } catch (error) {
+      console.error('Error fetching invoices:', error);
+      throw error;
+    }
+  }
+  
+  async handleWebhook(event: Stripe.Event): Promise<void> {
+    try {
+      switch (event.type) {
+        case 'checkout.session.completed':
+          await this.handleCheckoutCompleted(event.data.object as Stripe.Checkout.Session);
+          break;
+          
+        case 'customer.subscription.created':
+          await this.handleSubscriptionCreated(event.data.object as Stripe.Subscription);
+          break;
+          
+        case 'customer.subscription.updated':
+          await this.handleSubscriptionUpdated(event.data.object as Stripe.Subscription);
+          break;
+          
+        case 'customer.subscription.deleted':
+          await this.handleSubscriptionDeleted(event.data.object as Stripe.Subscription);
+          break;
+          
+        case 'invoice.payment_succeeded':
+          await this.handlePaymentSucceeded(event.data.object as Stripe.Invoice);
+          break;
+          
+        case 'invoice.payment_failed':
+          await this.handlePaymentFailed(event.data.object as Stripe.Invoice);
+          break;
+          
+        case 'customer.subscription.trial_will_end':
+          await this.handleTrialWillEnd(event.data.object as Stripe.Subscription);
+          break;
+      }
+    } catch (error) {
+      console.error('Error handling webhook:', error);
+      throw error;
+    }
+  }
+  
+  // Méthodes privées
+  private async getCustomerId(userId: string): Promise<string | null> {
+    // TODO: Implémenter la récupération depuis la base de données
+    const customers = await this.stripe.customers.list({
+      email: `${userId}@trading-platform.com`,
+      limit: 1
+    });
+    
+    return customers.data[0]?.id || null;
+  }
+  
+  private async createOrderRecord(userId: string, plan: SubscriptionPlan, subscription: Stripe.Subscription): Promise<void> {
+    // TODO: Implémenter la création dans la base de données
+    console.log('Creating order record:', { userId, plan, subscription });
+  }
+  
+  private async activateUserFeatures(userId: string, planId: string): Promise<void> {
+    // TODO: Implémenter l'activation des fonctionnalités
+    console.log('Activating features:', { userId, planId });
+  }
+  
+  private async updateSubscriptionStatus(subscriptionId: string, status: string): Promise<void> {
+    // TODO: Implémenter la mise à jour dans la base de données
+    console.log('Updating subscription status:', { subscriptionId, status });
+  }
+  
+  // Gestionnaires de webhooks
+  private async handleCheckoutCompleted(session: Stripe.Checkout.Session): Promise<void> {
+    const userId = session.metadata?.userId;
+    const planId = session.metadata?.planId;
+    
+    if (userId && planId) {
+      await this.activateUserFeatures(userId, planId);
+    }
+  }
+  
+  private async handleSubscriptionCreated(subscription: Stripe.Subscription): Promise<void> {
+    const userId = subscription.metadata?.userId;
+    
+    if (userId) {
+      await this.updateSubscriptionStatus(subscription.id, subscription.status);
+    }
+  }
+  
+  private async handleSubscriptionUpdated(subscription: Stripe.Subscription): Promise<void> {
+    const userId = subscription.metadata?.userId;
+    
+    if (userId) {
+      await this.updateSubscriptionStatus(subscription.id, subscription.status);
+      
+      // Si l'abonnement est annulé à la fin de la période
+      if (subscription.cancel_at_period_end) {
+        // Envoyer une notification à l'utilisateur
+        await this.sendCancellationNotification(userId, subscription);
+      }
+    }
+  }
+  
+  private async handleSubscriptionDeleted(subscription: Stripe.Subscription): Promise<void> {
+    const userId = subscription.metadata?.userId;
+    
+    if (userId) {
+      await this.updateSubscriptionStatus(subscription.id, 'canceled');
+      await this.deactivateUserFeatures(userId);
+    }
+  }
+  
+  private async handlePaymentSucceeded(invoice: Stripe.Invoice): Promise<void> {
+    const subscriptionId = invoice.subscription as string;
+    
+    if (subscriptionId) {
+      await this.updateSubscriptionStatus(subscriptionId, 'active');
+      
+      // Envoyer le reçu par email
+      if (invoice.customer_email) {
+        await this.sendReceiptEmail(invoice.customer_email, invoice);
+      }
+    }
+  }
+  
+  private async handlePaymentFailed(invoice: Stripe.Invoice): Promise<void> {
+    const subscriptionId = invoice.subscription as string;
+    const customerEmail = invoice.customer_email;
+    
+    if (subscriptionId) {
+      // Mettre l'abonnement en statut "past_due"
+      await this.updateSubscriptionStatus(subscriptionId, 'past_due');
+      
+      // Envoyer une notification d'échec de paiement
+      if (customerEmail) {
+        await this.sendPaymentFailedNotification(customerEmail, invoice);
+      }
+      
+      // Planifier une nouvelle tentative
+      await this.scheduleRetryPayment(subscriptionId);
+    }
+  }
+  
+  private async handleTrialWillEnd(subscription: Stripe.Subscription): Promise<void> {
+    const userId = subscription.metadata?.userId;
+    
+    if (userId) {
+      // Envoyer une notification que l'essai se termine
+      await this.sendTrialEndingNotification(userId, subscription);
+    }
+  }
+  
+  private async sendCancellationNotification(userId: string, subscription: Stripe.Subscription): Promise<void> {
+    // TODO: Implémenter l'envoi de notification
+    console.log('Sending cancellation notification:', { userId, subscription });
+  }
+  
+  private async deactivateUserFeatures(userId: string): Promise<void> {
+    // TODO: Implémenter la désactivation des fonctionnalités
+    console.log('Deactivating user features:', userId);
+  }
+  
+  private async sendReceiptEmail(email: string, invoice: Stripe.Invoice): Promise<void> {
+    // TODO: Implémenter l'envoi d'email de reçu
+    console.log('Sending receipt email:', { email, invoice });
+  }
+  
+  private async sendPaymentFailedNotification(email: string, invoice: Stripe.Invoice): Promise<void> {
+    // TODO: Implémenter l'envoi de notification d'échec
+    console.log('Sending payment failed notification:', { email, invoice });
+  }
+  
+  private async scheduleRetryPayment(subscriptionId: string): Promise<void> {
+    // TODO: Implémenter la planification de nouvelle tentative
+    console.log('Scheduling retry payment:', subscriptionId);
+  }
+  
+  private async sendTrialEndingNotification(userId: string, subscription: Stripe.Subscription): Promise<void> {
+    // TODO: Implémenter l'envoi de notification de fin d'essai
+    console.log('Sending trial ending notification:', { userId, subscription });
+  }
+  
+  // Getters
+  getPlans(): SubscriptionPlan[] {
+    return this.plans;
+  }
+  
+  getPlan(planId: string): SubscriptionPlan | undefined {
+    return this.plans.find(plan => plan.id === planId);
+  }
+}
+
+export const billingService = new BillingService();
+6. Sécurité et Authentification
+6.1 Middleware de Sécurité Complète
+typescript
+// security.middleware.ts - Middleware de sécurité complet
+import { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+import rateLimit from 'express-rate-limit';
+import helmet from 'helmet';
+import cors from 'cors';
+import hpp from 'hpp';
+import mongoSanitize from 'express-mongo-sanitize';
+import { Redis } from 'ioredis';
+
+interface UserPayload {
+  userId: string;
+  email: string;
+  roles: string[];
+  permissions: string[];
+  iat: number;
+  exp: number;
+}
+
+export class SecurityMiddleware {
+  private redis: Redis;
+  
+  constructor(redisClient: Redis) {
+    this.redis = redisClient;
+  }
+  
+  // Middleware de sécurité globale
+  getSecurityMiddleware() {
+    return [
+      helmet({
+        contentSecurityPolicy: {
+          directives: {
+            defaultSrc: ["'self'"],
+            styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+            scriptSrc: ["'self'", "'unsafe-inline'", "'unsafe-eval'", "https://js.stripe.com"],
+            fontSrc: ["'self'", "https://fonts.gstatic.com"],
+            imgSrc: ["'self'", "data:", "https:"],
+            connectSrc: ["'self'", "wss:", "https:"],
+            frameSrc: ["'self'", "https://js.stripe.com", "https://hooks.stripe.com"],
+            objectSrc: ["'none'"],
+            mediaSrc: ["'self'"],
+            childSrc: ["'self'"]
+          }
+        },
+        hsts: {
+          maxAge: 31536000,
+          includeSubDomains: true,
+          preload: true
+        },
+        referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
+      }),
+      
+      cors({
+        origin: process.env.ALLOWED_ORIGINS?.split(',') || ['http://localhost:3000'],
+        credentials: true,
+        methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+        allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With'],
+        exposedHeaders: ['X-RateLimit-Limit', 'X-RateLimit-Remaining']
+      }),
+      
+      hpp(),
+      mongoSanitize(),
+      
+      // Rate limiting par IP
+      rateLimit({
+        windowMs: 15 * 60 * 1000, // 15 minutes
+        max: 100, // limite chaque IP à 100 requêtes par fenêtre
+        message: 'Too many requests from this IP, please try again later.',
+        standardHeaders: true,
+        legacyHeaders: false,
+        keyGenerator: (req) => req.ip || 'unknown',
+        skip: (req) => {
+          // Ne pas limiter les webhooks Stripe
+          return req.path.startsWith('/webhooks/stripe');
+        }
+      }),
+      
+      // Body parser security
+      (req: Request, res: Response, next: NextFunction) => {
+        if (req.is('application/json') && req.body) {
+          // Limiter la taille du body
+          if (JSON.stringify(req.body).length > 10000) {
+            return res.status(413).json({ error: 'Request body too large' });
+          }
+        }
+        next();
+      }
+    ];
+  }
+  
+  // Middleware d'authentification JWT
+  authenticateJWT = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const authHeader = req.headers.authorization;
+      
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ error: 'No token provided' });
+      }
+      
+      const token = authHeader.split(' ')[1];
+      
+      // Vérifier si le token est dans la liste noire
+      const isBlacklisted = await this.redis.get(`token:blacklist:${token}`);
+      if (isBlacklisted) {
+        return res.status(401).json({ error: 'Token revoked' });
+      }
+      
+      // Vérifier le token
+      const decoded = jwt.verify(token, process.env.JWT_SECRET!) as UserPayload;
+      
+      // Vérifier si l'utilisateur existe et est actif
+      const user = await this.getUserFromDatabase(decoded.userId);
+      if (!user || user.status !== 'active') {
+        return res.status(401).json({ error: 'User not found or inactive' });
+      }
+      
+      // Ajouter l'utilisateur à la requête
+      req.user = {
+        id: decoded.userId,
+        email: decoded.email,
+        roles: decoded.roles,
+        permissions: decoded.permissions
+      };
+      
+      // Journaliser l'accès
+      await this.logAccess(req.user.id, req.ip, req.path, req.method);
+      
+      next();
+    } catch (error) {
+      if (error instanceof jwt.TokenExpiredError) {
+        return res.status(401).json({ error: 'Token expired' });
+      } else if (error instanceof jwt.JsonWebTokenError) {
+        return res.status(401).json({ error: 'Invalid token' });
+      }
+      
+      console.error('Authentication error:', error);
+      return res.status(500).json({ error: 'Authentication failed' });
+    }
+  };
+  
+  // Middleware d'autorisation basé sur les rôles
+  authorizeRoles = (...allowedRoles: string[]) => {
+    return (req: Request, res: Response, next: NextFunction) => {
+      if (!req.user) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+      
+      const hasRole = req.user.roles.some(role => allowedRoles.includes(role));
+      
+      if (!hasRole) {
+        return res.status(403).json({ error: 'Insufficient permissions' });
+      }
+      
+      next();
+    };
+  };
+  
+  // Middleware d'autorisation basé sur les permissions
+  authorizePermissions = (...requiredPermissions: string[]) => {
+    return async (req: Request, res: Response, next: NextFunction) => {
+      if (!req.user) {
+        return res.status(401).json({ error: 'Unauthorized' });
+      }
+      
+      // Vérifier les permissions de l'utilisateur
+      const userPermissions = await this.getUserPermissions(req.user.id);
+      const hasPermission = requiredPermissions.every(permission => 
+        userPermissions.includes(permission)
+      );
+      
+      if (!hasPermission) {
+        return res.status(403).json({ error: 'Insufficient permissions' });
+      }
+      
+      next();
+    };
+  };
+  
+  // Middleware de rate limiting spécifique aux utilisateurs
+  userRateLimit = (windowMs: number, maxRequests: number) => {
+    return rateLimit({
+      windowMs,
+      max: maxRequests,
+      keyGenerator: (req) => req.user?.id || req.ip || 'unknown',
+      message: 'Too many requests, please try again later.',
+      skip: (req) => !req.user, // Ne pas appliquer aux non-authentifiés
+      standardHeaders: true,
+      legacyHeaders: false
+    });
+  };
+  
+  // Middleware de validation des entrées
+  validateInput = (schema: any) => {
+    return (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const { error, value } = schema.validate(req.body, {
+          abortEarly: false,
+          stripUnknown: true
+        });
+        
+        if (error) {
+          const errors = error.details.map(detail => ({
+            field: detail.path.join('.'),
+            message: detail.message
+          }));
+          
+          return res.status(400).json({ 
+            error: 'Validation failed', 
+            details: errors 
+          });
+        }
+        
+        req.body = value;
+        next();
+      } catch (error) {
+        console.error('Validation error:', error);
+        return res.status(400).json({ error: 'Invalid input' });
+      }
+    };
+  };
+  
+  // Middleware de protection CSRF (pour les sessions)
+  csrfProtection = (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') {
+      return next();
+    }
+    
+    // Vérifier le token CSRF pour les méthodes non-safe
+    const csrfToken = req.headers['x-csrf-token'] || req.body._csrf;
+    const sessionToken = req.session?.csrfToken;
+    
+    if (!csrfToken || csrfToken !== sessionToken) {
+      return res.status(403).json({ error: 'Invalid CSRF token' });
+    }
+    
+    next();
+  };
+  
+  // Middleware de protection contre les attaques par force brute
+  bruteForceProtection = async (req: Request, res: Response, next: NextFunction) => {
+    const key = `bruteforce:${req.ip}:${req.path}`;
+    
+    try {
+      const attempts = await this.redis.get(key);
+      const attemptCount = attempts ? parseInt(attempts) : 0;
+      
+      if (attemptCount >= 5) {
+        // Bloquer pendant 15 minutes
+        await this.redis.setex(key, 900, attemptCount.toString());
+        return res.status(429).json({ 
+          error: 'Too many failed attempts. Please try again later.' 
+        });
+      }
+      
+      // Incrémenter le compteur
+      await this.redis.setex(key, 300, (attemptCount + 1).toString()); // 5 minutes
+      
+      next();
+    } catch (error) {
+      console.error('Brute force protection error:', error);
+      next();
+    }
+  };
+  
+  // Middleware de protection SQL injection
+  sqlInjectionProtection = (req: Request, res: Response, next: NextFunction) => {
+    const sqlKeywords = [
+      'SELECT', 'INSERT', 'UPDATE', 'DELETE', 'DROP', 'UNION', 'OR', 'AND',
+      'EXEC', 'EXECUTE', 'TRUNCATE', 'CREATE', 'ALTER', 'TABLE'
+    ];
+    
+    const checkForSQL = (obj: any): boolean => {
+      if (typeof obj === 'string') {
+        const upperStr = obj.toUpperCase();
+        return sqlKeywords.some(keyword => upperStr.includes(keyword));
+      }
+      
+      if (typeof obj === 'object' && obj !== null) {
+        return Object.values(obj).some(value => checkForSQL(value));
+      }
+      
+      return false;
+    };
+    
+    if (checkForSQL(req.body) || checkForSQL(req.query) || checkForSQL(req.params)) {
+      // Journaliser la tentative d'attaque
+      this.logSecurityEvent(req.ip, 'SQL_INJECTION_ATTEMPT', {
+        url: req.url,
+        method: req.method,
+        body: req.body,
+        query: req.query,
+        params: req.params
+      });
+      
+      return res.status(400).json({ error: 'Invalid input detected' });
+    }
+    
+    next();
+  };
+  
+  // Middleware de protection XSS
+  xssProtection = (req: Request, res: Response, next: NextFunction) => {
+    const sanitize = (obj: any): any => {
+      if (typeof obj === 'string') {
+        // Échapper les caractères HTML
+        return obj
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#x27;')
+          .replace(/\//g, '&#x2F;');
+      }
+      
+      if (Array.isArray(obj)) {
+        return obj.map(sanitize);
+      }
+      
+      if (typeof obj === 'object' && obj !== null) {
+        const sanitized: any = {};
+        for (const key in obj) {
+          sanitized[key] = sanitize(obj[key]);
+        }
+        return sanitized;
+      }
+      
+      return obj;
+    };
+    
+    req.body = sanitize(req.body);
+    req.query = sanitize(req.query);
+    req.params = sanitize(req.params);
+    
+    next();
+  };
+  
+  // Utilitaires privés
+  private async getUserFromDatabase(userId: string): Promise<any> {
+    // TODO: Implémenter la récupération depuis la base de données
+    return null;
+  }
+  
+  private async getUserPermissions(userId: string): Promise<string[]> {
+    // TODO: Implémenter la récupération des permissions
+    return [];
+  }
+  
+  private async logAccess(userId: string, ip: string, path: string, method: string): Promise<void> {
+    try {
+      const logEntry = {
+        userId,
+        ip,
+        path,
+        method,
+        timestamp: new Date().toISOString(),
+        userAgent: 'user-agent' // Récupérer depuis les headers
+      };
+      
+      await this.redis.lpush('access_logs', JSON.stringify(logEntry));
+      await this.redis.ltrim('access_logs', 0, 9999); // Garder les 10000 dernières entrées
+    } catch (error) {
+      console.error('Error logging access:', error);
+    }
+  }
+  
+  private async logSecurityEvent(ip: string, eventType: string, details: any): Promise<void> {
+    try {
+      const event = {
+        ip,
+        eventType,
+        details,
+        timestamp: new Date().toISOString()
+      };
+      
+      await this.redis.lpush('security_events', JSON.stringify(event));
+      await this.redis.ltrim('security_events', 0, 9999);
+    } catch (error) {
+      console.error('Error logging security event:', error);
+    }
+  }
+}
+7. Améliorations et Fonctionnalités Avancées
+7.1 Améliorations à Considérer
+	1	Intelligence Artificielle Avancée
+	◦	Utiliser le machine learning pour améliorer les signaux RSI
+	◦	Implémenter des réseaux de neurones LSTM pour la prédiction de prix
+	◦	Ajouter l'analyse de sentiment basée sur les news et réseaux sociaux
+	2	Social Trading
+	◦	Permettre aux utilisateurs de copier les trades des meilleurs traders
+	◦	Créer un classement des traders avec des métriques de performance
+	◦	Implémenter un système de commissions pour les traders suivis
+	3	Marketplace de Robots
+	◦	Permettre aux développeurs de vendre leurs robots sur la plateforme
+	◦	Système de review et de rating pour les robots
+	◦	Commission sur les ventes de robots tiers
+	4	Backtesting Avancé
+	◦	Moteur de backtesting avec données historiques de haute qualité
+	◦	Optimisation des paramètres avec algorithme génétique
+	◦	Rapports de backtesting détaillés avec analyse Monte Carlo
+	5	Mobile App Native
+	◦	Application iOS et Android avec notifications push
+	◦	Trading en mobile avec interface optimisée
+	◦	Reconnaissance biométrique pour la sécurité
+	6	API Publique Complète
+	◦	Documentation API complète avec Swagger/OpenAPI
+	◦	SDK pour Python, JavaScript, C#, etc.
+	◦	Limites de taux configurables par clé API
+	7	White Label Solution
+	◦	Permettre à d'autres entreprises d'utiliser la plateforme sous leur marque
+	◦	Personnalisation complète de l'interface
+	◦	API d'administration pour les clients white label
+7.2 Éléments Non Encore Pris en Compte
+	1	Conformité Réglementaire
+	◦	KYC/AML (Know Your Customer/Anti-Money Laundering)
+	◦	Licences de broker selon les juridictions
+	◦	Rapports fiscaux automatiques
+	◦	Archivage des communications
+	2	Support Client Avancé
+	◦	Chat en direct avec les traders
+	◦	Système de tickets avec priorités
+	◦	Base de connaissances avec articles et tutoriels
+	◦	Webinaires et formations en direct
+	3	Infrastructure Haute Disponibilité
+	◦	Multi-region deployment
+	◦	Disaster recovery plan
+	◦	Backup automatique des données
+	◦	Monitoring 24/7 avec alertes
+	4	Analytics Business
+	◦	Tableau de bord pour les partenaires
+	◦	Rapports de performance marketing
+	◦	Analyse du comportement des utilisateurs
+	◦	Prédiction du churn (attrition)
+	5	Programme d'Affiliation
+	◦	Système de commission multi-niveaux
+	◦	Tableau de bord pour les affiliés
+	◦	Outils de marketing pour les affiliés
+	◦	Paiements automatiques aux affiliés
+7.3 Échéancier de Développement Détail
+Phase 1: MVP (Mois 1-3)
+	•	Landing page et site marketing
+	•	Système d'authentification basique
+	•	Dashboard minimal avec métriques
+	•	Intégration Stripe pour paiements
+	•	Base de données de base
+	•	Système de déploiement
+Phase 2: Core Trading (Mois 4-6)
+	•	Intégration MT5 complète
+	•	Robot de trading cloud 24/7
+	•	Interface de trading manuel
+	•	Génération de signaux RSI
+	•	Notifications en temps réel
+	•	Administration basique
+Phase 3: Features Avancées (Mois 7-9)
+	•	Analytics et reporting avancés
+	•	Application mobile
+	•	API publique
+	•	Backtesting engine
+	•	Multi-langues
+	•	Sécurité renforcée
+Phase 4: Scale & Business (Mois 10-12)
+	•	Social trading
+	•	Marketplace
+	•	White label solution
+	•	Programme d'affiliation
+	•	Business analytics
+	•	Support client avancé
+7.4 Métriques de Succès Clés
+Métriques Techniques:
+	•	Uptime: > 99.9%
+	•	Latence API: < 200ms (p95)
+	•	Temps de chargement page: < 3s
+	•	Nombre d'erreurs: < 0.1%
+Métriques Business:
+	•	CAC (Customer Acquisition Cost): < $500
+	•	LTV (Lifetime Value): > $5,000
+	•	Churn rate: < 3% mensuel
+	•	NPS (Net Promoter Score): > 50
+Métriques Produit:
+	•	DAU/MAU ratio: > 30%
+	•	Temps moyen par session: > 15min
+	•	Conversion free to paid: > 15%
+	•	Satisfaction utilisateur: > 4.5/5
+Conclusion
+Ce plan de développement ultra-détaillé couvre tous les aspects techniques de votre plateforme de trading. Avec Cursor et Antigravity, vous avez maintenant une feuille de route complète pour développer:
+	1	Une architecture solide avec microservices bien définis
+	2	Une base de données robuste avec tous les schémas nécessaires
+	3	Des workflows complets pour chaque fonctionnalité
+	4	Une sécurité renforcée à tous les niveaux
+	5	Une interface utilisateur moderne et intuitive
+	6	Des systèmes de monitoring et d'alertes
+Les prochaines étapes immédiates sont:
+	1	Setup de l'environnement avec Docker et les outils de développement
+	2	Création des repositories Git avec la structure de dossiers
+	3	Configuration de la CI/CD pour le déploiement automatique
+	4	Développement du MVP en suivant la priorisation définie
+N'hésitez pas à revenir vers moi pour des clarifications ou des ajustements spécifiques à vos besoins !
+This response is AI-generated, for reference only.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+continue a me donenr les codes manquandt
+
+
+
+
+
+
+
+
+
+Nous allons continuer en fournissant des codes pour les parties manquantes, notamment :
+	1	Les services manquants (notification, admin, etc.)
+	2	Les hooks personnalisés
+	3	Les composants UI manquants
+	4	Les configurations de déploiement et d'environnement
+Cependant, étant donné la longueur du projet, nous allons nous concentrer sur les parties critiques et structurantes.
+Commençons par le service de notification et le service admin.
+
+Suite du Développement - Codes Complets Manquants
+8. Services Backend Complets
+8.1 Service de Notifications
+python
+# notification_service.py - Service complet de notifications
+import asyncio
+import logging
+from datetime import datetime
+from typing import Dict, List, Optional, Any
+from enum import Enum
+from dataclasses import dataclass
+import json
+import aiohttp
+from redis import Redis
+from sqlalchemy.orm import Session
+from sendgrid import SendGridAPIClient
+from sendgrid.helpers.mail import Mail, Content, To
+import firebase_admin
+from firebase_admin import messaging
+from twilio.rest import Client
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+class NotificationType(Enum):
+    TRADE_EXECUTED = "trade_executed"
+    SIGNAL_GENERATED = "signal_generated"
+    ROBOT_STATUS_CHANGE = "robot_status_change"
+    PAYMENT_SUCCESS = "payment_success"
+    PAYMENT_FAILED = "payment_failed"
+    SUBSCRIPTION_EXPIRING = "subscription_expiring"
+    SYSTEM_ALERT = "system_alert"
+    SECURITY_ALERT = "security_alert"
+
+class NotificationPriority(Enum):
+    LOW = "low"
+    NORMAL = "normal"
+    HIGH = "high"
+    URGENT = "urgent"
+
+@dataclass
+class Notification:
+    user_id: str
+    type: NotificationType
+    title: str
+    message: str
+    data: Dict[str, Any]
+    priority: NotificationPriority = NotificationPriority.NORMAL
+    channels: List[str] = None  # email, push, sms, in_app
+    expires_at: Optional[datetime] = None
+
+class NotificationService:
+    def __init__(self, db_session: Session, redis_client: Redis):
+        self.db_session = db_session
+        self.redis = redis_client
+        
+        # Initialisation des clients de services tiers
+        self.sendgrid_client = SendGridAPIClient(api_key=os.getenv('SENDGRID_API_KEY'))
+        self.twilio_client = Client(
+            os.getenv('TWILIO_ACCOUNT_SID'),
+            os.getenv('TWILIO_AUTH_TOKEN')
+        )
+        
+        # Initialisation Firebase
+        if not firebase_admin._apps:
+            cred = firebase_admin.credentials.Certificate(
+                json.loads(os.getenv('FIREBASE_CREDENTIALS'))
+            )
+            firebase_admin.initialize_app(cred)
+    
+    async def send_notification(self, notification: Notification) -> Dict[str, Any]:
+        """
+        Envoyer une notification via tous les canaux configurés
+        """
+        results = {
+            'user_id': notification.user_id,
+            'type': notification.type.value,
+            'channels': {},
+            'sent_at': datetime.utcnow().isoformat()
+        }
+        
+        try:
+            # 1. Récupérer les préférences de notification de l'utilisateur
+            user_preferences = await self.get_user_notification_preferences(notification.user_id)
+            
+            # 2. Déterminer les canaux actifs
+            active_channels = self.determine_active_channels(notification, user_preferences)
+            
+            # 3. Envoyer via chaque canal
+            for channel in active_channels:
+                try:
+                    if channel == 'email':
+                        result = await self.send_email_notification(notification, user_preferences)
+                        results['channels']['email'] = result
+                    
+                    elif channel == 'push':
+                        result = await self.send_push_notification(notification, user_preferences)
+                        results['channels']['push'] = result
+                    
+                    elif channel == 'sms':
+                        result = await self.send_sms_notification(notification, user_preferences)
+                        results['channels']['sms'] = result
+                    
+                    elif channel == 'in_app':
+                        result = await self.send_in_app_notification(notification)
+                        results['channels']['in_app'] = result
+                    
+                    elif channel == 'webhook':
+                        result = await self.send_webhook_notification(notification, user_preferences)
+                        results['channels']['webhook'] = result
+                        
+                except Exception as e:
+                    logger.error(f"Failed to send notification via {channel}: {e}")
+                    results['channels'][channel] = {'success': False, 'error': str(e)}
+            
+            # 4. Enregistrer dans la base de données
+            await self.save_notification_to_db(notification, results)
+            
+            # 5. Mettre en cache dans Redis
+            await self.cache_notification(notification, results)
+            
+            return results
+            
+        except Exception as e:
+            logger.error(f"Failed to send notification: {e}")
+            raise
+    
+    async def send_email_notification(self, notification: Notification, preferences: Dict) -> Dict[str, Any]:
+        """
+        Envoyer une notification par email
+        """
+        try:
+            # Récupérer l'email de l'utilisateur
+            user_email = await self.get_user_email(notification.user_id)
+            if not user_email:
+                return {'success': False, 'error': 'No email found'}
+            
+            # Construire le template d'email
+            template_data = self.build_email_template(notification)
+            
+            # Créer le message
+            message = Mail(
+                from_email=os.getenv('SENDGRID_FROM_EMAIL'),
+                to_emails=To(user_email),
+                subject=template_data['subject'],
+                html_content=template_data['html_content']
+            )
+            
+            # Ajouter des données personnalisées
+            message.dynamic_template_data = template_data['template_data']
+            
+            # Envoyer l'email
+            response = self.sendgrid_client.send(message)
+            
+            return {
+                'success': 200 <= response.status_code < 300,
+                'status_code': response.status_code,
+                'message_id': response.headers.get('X-Message-Id')
+            }
+            
+        except Exception as e:
+            logger.error(f"Email notification error: {e}")
+            return {'success': False, 'error': str(e)}
+    
+    async def send_push_notification(self, notification: Notification, preferences: Dict) -> Dict[str, Any]:
+        """
+        Envoyer une notification push
+        """
+        try:
+            # Récupérer les tokens FCM de l'utilisateur
+            fcm_tokens = await self.get_user_fcm_tokens(notification.user_id)
+            if not fcm_tokens:
+                return {'success': False, 'error': 'No FCM tokens found'}
+            
+            # Construire le message
+            message = messaging.MulticastMessage(
+                tokens=fcm_tokens,
+                notification=messaging.Notification(
+                    title=notification.title,
+                    body=notification.message
+                ),
+                data=notification.data,
+                android=messaging.AndroidConfig(
+                    priority='high' if notification.priority in [NotificationPriority.HIGH, NotificationPriority.URGENT] else 'normal',
+                    notification=messaging.AndroidNotification(
+                        channel_id='trading_alerts',
+                        sound='default',
+                        priority='max' if notification.priority == NotificationPriority.URGENT else 'high'
+                    )
+                ),
+                apns=messaging.APNSConfig(
+                    payload=messaging.APNSPayload(
+                        aps=messaging.Aps(
+                            alert=messaging.ApsAlert(
+                                title=notification.title,
+                                body=notification.message
+                            ),
+                            sound='default',
+                            badge=1,
+                            category='TRADING_ALERT'
+                        )
+                    )
+                )
+            )
+            
+            # Envoyer la notification
+            response = messaging.send_multicast(message)
+            
+            return {
+                'success': response.failure_count == 0,
+                'success_count': response.success_count,
+                'failure_count': response.failure_count,
+                'responses': [{'success': resp.success, 'message_id': resp.message_id} for resp in response.responses]
+            }
+            
+        except Exception as e:
+            logger.error(f"Push notification error: {e}")
+            return {'success': False, 'error': str(e)}
+    
+    async def send_sms_notification(self, notification: Notification, preferences: Dict) -> Dict[str, Any]:
+        """
+        Envoyer une notification SMS
+        """
+        try:
+            # Vérifier si l'utilisateur a activé les SMS
+            if not preferences.get('sms_enabled', False):
+                return {'success': False, 'error': 'SMS notifications disabled'}
+            
+            # Récupérer le numéro de téléphone
+            phone_number = await self.get_user_phone_number(notification.user_id)
+            if not phone_number:
+                return {'success': False, 'error': 'No phone number found'}
+            
+            # Formater le message SMS
+            sms_body = self.format_sms_message(notification)
+            
+            # Envoyer le SMS
+            message = self.twilio_client.messages.create(
+                body=sms_body,
+                from_=os.getenv('TWILIO_PHONE_NUMBER'),
+                to=phone_number
+            )
+            
+            return {
+                'success': message.status in ['sent', 'queued', 'delivered'],
+                'message_sid': message.sid,
+                'status': message.status,
+                'to': message.to
+            }
+            
+        except Exception as e:
+            logger.error(f"SMS notification error: {e}")
+            return {'success': False, 'error': str(e)}
+    
+    async def send_in_app_notification(self, notification: Notification) -> Dict[str, Any]:
+        """
+        Envoyer une notification in-app
+        """
+        try:
+            # Construire la notification in-app
+            in_app_notification = {
+                'id': str(uuid.uuid4()),
+                'user_id': notification.user_id,
+                'type': notification.type.value,
+                'title': notification.title,
+                'message': notification.message,
+                'data': notification.data,
+                'priority': notification.priority.value,
+                'read': False,
+                'created_at': datetime.utcnow().isoformat(),
+                'expires_at': notification.expires_at.isoformat() if notification.expires_at else None
+            }
+            
+            # Stocker dans Redis pour livraison en temps réel
+            await self.redis.lpush(
+                f"notifications:user:{notification.user_id}:unread",
+                json.dumps(in_app_notification)
+            )
+            
+            # Limiter la liste à 100 notifications
+            await self.redis.ltrim(
+                f"notifications:user:{notification.user_id}:unread",
+                0, 99
+            )
+            
+            # Publier via WebSocket
+            await self.publish_websocket_notification(notification.user_id, in_app_notification)
+            
+            return {'success': True, 'notification_id': in_app_notification['id']}
+            
+        except Exception as e:
+            logger.error(f"In-app notification error: {e}")
+            return {'success': False, 'error': str(e)}
+    
+    async def send_webhook_notification(self, notification: Notification, preferences: Dict) -> Dict[str, Any]:
+        """
+        Envoyer une notification via webhook
+        """
+        try:
+            # Récupérer les webhooks configurés
+            webhooks = await self.get_user_webhooks(notification.user_id)
+            if not webhooks:
+                return {'success': False, 'error': 'No webhooks configured'}
+            
+            results = []
+            for webhook in webhooks:
+                try:
+                    async with aiohttp.ClientSession() as session:
+                        payload = {
+                            'event': notification.type.value,
+                            'timestamp': datetime.utcnow().isoformat(),
+                            'data': {
+                                'title': notification.title,
+                                'message': notification.message,
+                                'user_id': notification.user_id,
+                                **notification.data
+                            }
+                        }
+                        
+                        headers = {'Content-Type': 'application/json'}
+                        if webhook.get('secret'):
+                            signature = self.generate_webhook_signature(payload, webhook['secret'])
+                            headers['X-Signature'] = signature
+                        
+                        async with session.post(
+                            webhook['url'],
+                            json=payload,
+                            headers=headers,
+                            timeout=10
+                        ) as response:
+                            results.append({
+                                'url': webhook['url'],
+                                'success': response.status == 200,
+                                'status': response.status,
+                                'response': await response.text()
+                            })
+                            
+                except Exception as e:
+                    logger.error(f"Webhook error for {webhook['url']}: {e}")
+                    results.append({
+                        'url': webhook['url'],
+                        'success': False,
+                        'error': str(e)
+                    })
+            
+            return {'success': any(r['success'] for r in results), 'results': results}
+            
+        except Exception as e:
+            logger.error(f"Webhook notification error: {e}")
+            return {'success': False, 'error': str(e)}
+    
+    # Méthodes utilitaires
+    async def get_user_notification_preferences(self, user_id: str) -> Dict[str, Any]:
+        """Récupérer les préférences de notification d'un utilisateur"""
+        cache_key = f"user:{user_id}:notification_preferences"
+        
+        # Essayer depuis Redis d'abord
+        cached = await self.redis.get(cache_key)
+        if cached:
+            return json.loads(cached)
+        
+        # Récupérer depuis la base de données
+        query = """
+            SELECT np.* FROM user_preferences np
+            WHERE np.user_id = :user_id
+        """
+        result = await self.db_session.execute(query, {'user_id': user_id})
+        preferences = result.first()
+        
+        if not preferences:
+            # Préférences par défaut
+            preferences = {
+                'email_enabled': True,
+                'push_enabled': True,
+                'sms_enabled': False,
+                'in_app_enabled': True,
+                'trade_alerts': True,
+                'signal_alerts': True,
+                'robot_alerts': True,
+                'payment_alerts': True,
+                'system_alerts': True,
+                'quiet_hours_start': '22:00',
+                'quiet_hours_end': '08:00',
+                'timezone': 'UTC'
+            }
+        
+        # Mettre en cache
+        await self.redis.setex(cache_key, 300, json.dumps(preferences))
+        
+        return preferences
+    
+    def determine_active_channels(self, notification: Notification, preferences: Dict) -> List[str]:
+        """Déterminer les canaux de notification actifs"""
+        channels = []
+        
+        # Vérifier les heures silencieuses
+        if self.is_quiet_hours(preferences):
+            # Pendant les heures silencieuses, seulement les notifications urgentes
+            if notification.priority not in [NotificationPriority.HIGH, NotificationPriority.URGENT]:
+                return channels
+        
+        # Vérifier les préférences par type
+        type_mapping = {
+            NotificationType.TRADE_EXECUTED: 'trade_alerts',
+            NotificationType.SIGNAL_GENERATED: 'signal_alerts',
+            NotificationType.ROBOT_STATUS_CHANGE: 'robot_alerts',
+            NotificationType.PAYMENT_SUCCESS: 'payment_alerts',
+            NotificationType.PAYMENT_FAILED: 'payment_alerts',
+            NotificationType.SUBSCRIPTION_EXPIRING: 'payment_alerts',
+            NotificationType.SYSTEM_ALERT: 'system_alerts',
+            NotificationType.SECURITY_ALERT: 'system_alerts'
+        }
+        
+        alert_type = type_mapping.get(notification.type)
+        if not alert_type or not preferences.get(alert_type, True):
+            return channels
+        
+        # Ajouter les canaux activés
+        if preferences.get('email_enabled', True):
+            channels.append('email')
+        
+        if preferences.get('push_enabled', True):
+            channels.append('push')
+        
+        if preferences.get('sms_enabled', False) and notification.priority in [NotificationPriority.HIGH, NotificationPriority.URGENT]:
+            channels.append('sms')
+        
+        if preferences.get('in_app_enabled', True):
+            channels.append('in_app')
+        
+        # Ajouter les webhooks si configurés
+        channels.append('webhook')
+        
+        return channels
+    
+    def build_email_template(self, notification: Notification) -> Dict[str, Any]:
+        """Construire le template d'email"""
+        templates = {
+            NotificationType.TRADE_EXECUTED: {
+                'subject': '🎯 New Trade Executed',
+                'template_id': 'd-1234567890',
+                'template_data': {
+                    'title': notification.title,
+                    'message': notification.message,
+                    'trade_details': notification.data.get('trade', {}),
+                    'action_url': f"{os.getenv('APP_URL')}/trades/{notification.data.get('trade_id')}",
+                    'unsubscribe_url': f"{os.getenv('APP_URL')}/settings/notifications"
+                }
+            },
+            NotificationType.SIGNAL_GENERATED: {
+                'subject': '📈 New Trading Signal',
+                'template_id': 'd-0987654321',
+                'template_data': {
+                    'title': notification.title,
+                    'message': notification.message,
+                    'signal_details': notification.data.get('signal', {}),
+                    'confidence': notification.data.get('confidence'),
+                    'action_url': f"{os.getenv('APP_URL')}/signals",
+                    'unsubscribe_url': f"{os.getenv('APP_URL')}/settings/notifications"
+                }
+            },
+            NotificationType.ROBOT_STATUS_CHANGE: {
+                'subject': '🤖 Robot Status Update',
+                'template_id': 'd-1122334455',
+                'template_data': {
+                    'title': notification.title,
+                    'message': notification.message,
+                    'robot_name': notification.data.get('robot_name'),
+                    'old_status': notification.data.get('old_status'),
+                    'new_status': notification.data.get('new_status'),
+                    'action_url': f"{os.getenv('APP_URL')}/robot/{notification.data.get('robot_id')}",
+                    'unsubscribe_url': f"{os.getenv('APP_URL')}/settings/notifications"
+                }
+            }
+        }
+        
+        template = templates.get(notification.type, {
+            'subject': notification.title,
+            'template_id': 'd-default',
+            'template_data': {
+                'title': notification.title,
+                'message': notification.message,
+                'action_url': os.getenv('APP_URL'),
+                'unsubscribe_url': f"{os.getenv('APP_URL')}/settings/notifications"
+            }
+        })
+        
+        return {
+            'subject': template['subject'],
+            'html_content': f"<h1>{notification.title}</h1><p>{notification.message}</p>",
+            'template_data': template['template_data']
+        }
+    
+    def format_sms_message(self, notification: Notification) -> str:
+        """Formater un message SMS"""
+        # Limiter à 160 caractères
+        message = f"{notification.title}: {notification.message}"
+        
+        if len(message) > 155:
+            message = message[:152] + "..."
+        
+        return message
+    
+    def is_quiet_hours(self, preferences: Dict) -> bool:
+        """Vérifier si nous sommes dans les heures silencieuses"""
+        try:
+            if not preferences.get('quiet_hours_start') or not preferences.get('quiet_hours_end'):
+                return False
+            
+            timezone = pytz.timezone(preferences.get('timezone', 'UTC'))
+            now = datetime.now(timezone)
+            current_time = now.time()
+            
+            start_time = datetime.strptime(preferences['quiet_hours_start'], '%H:%M').time()
+            end_time = datetime.strptime(preferences['quiet_hours_end'], '%H:%M').time()
+            
+            if start_time < end_time:
+                return start_time <= current_time <= end_time
+            else:
+                # Heures qui chevauchent minuit
+                return current_time >= start_time or current_time <= end_time
+                
+        except Exception as e:
+            logger.error(f"Error checking quiet hours: {e}")
+            return False
+    
+    async def get_user_email(self, user_id: str) -> Optional[str]:
+        """Récupérer l'email d'un utilisateur"""
+        query = "SELECT email FROM users WHERE id = :user_id"
+        result = await self.db_session.execute(query, {'user_id': user_id})
+        user = result.first()
+        return user.email if user else None
+    
+    async def get_user_fcm_tokens(self, user_id: str) -> List[str]:
+        """Récupérer les tokens FCM d'un utilisateur"""
+        query = "SELECT token FROM push_tokens WHERE user_id = :user_id AND is_active = true"
+        result = await self.db_session.execute(query, {'user_id': user_id})
+        return [row.token for row in result]
+    
+    async def get_user_phone_number(self, user_id: str) -> Optional[str]:
+        """Récupérer le numéro de téléphone d'un utilisateur"""
+        query = "SELECT phone FROM users WHERE id = :user_id AND phone IS NOT NULL"
+        result = await self.db_session.execute(query, {'user_id': user_id})
+        user = result.first()
+        return user.phone if user else None
+    
+    async def get_user_webhooks(self, user_id: str) -> List[Dict[str, Any]]:
+        """Récupérer les webhooks configurés par l'utilisateur"""
+        query = """
+            SELECT url, secret, events, is_active 
+            FROM user_webhooks 
+            WHERE user_id = :user_id AND is_active = true
+        """
+        result = await self.db_session.execute(query, {'user_id': user_id})
+        
+        webhooks = []
+        for row in result:
+            webhooks.append({
+                'url': row.url,
+                'secret': row.secret,
+                'events': json.loads(row.events) if row.events else [],
+                'is_active': row.is_active
+            })
+        
+        return webhooks
+    
+    def generate_webhook_signature(self, payload: Dict, secret: str) -> str:
+        """Générer une signature pour les webhooks"""
+        payload_str = json.dumps(payload, sort_keys=True)
+        signature = hmac.new(
+            secret.encode(),
+            payload_str.encode(),
+            hashlib.sha256
+        ).hexdigest()
+        
+        return signature
+    
+    async def publish_websocket_notification(self, user_id: str, notification: Dict):
+        """Publier une notification via WebSocket"""
+        try:
+            message = {
+                'type': 'notification',
+                'data': notification,
+                'timestamp': datetime.utcnow().isoformat()
+            }
+            
+            await self.redis.publish(
+                f"ws:user:{user_id}",
+                json.dumps(message)
+            )
+            
+        except Exception as e:
+            logger.error(f"WebSocket publish error: {e}")
+    
+    async def save_notification_to_db(self, notification: Notification, results: Dict):
+        """Enregistrer la notification dans la base de données"""
+        try:
+            query = """
+                INSERT INTO notifications (
+                    id, user_id, type, title, message, data,
+                    priority, channels_used, delivery_results,
+                    created_at, expires_at
+                ) VALUES (
+                    :id, :user_id, :type, :title, :message, :data,
+                    :priority, :channels_used, :delivery_results,
+                    :created_at, :expires_at
+                )
+            """
+            
+            await self.db_session.execute(query, {
+                'id': str(uuid.uuid4()),
+                'user_id': notification.user_id,
+                'type': notification.type.value,
+                'title': notification.title,
+                'message': notification.message,
+                'data': json.dumps(notification.data),
+                'priority': notification.priority.value,
+                'channels_used': json.dumps(list(results['channels'].keys())),
+                'delivery_results': json.dumps(results['channels']),
+                'created_at': datetime.utcnow(),
+                'expires_at': notification.expires_at
+            })
+            
+            await self.db_session.commit()
+            
+        except Exception as e:
+            logger.error(f"Error saving notification to DB: {e}")
+            await self.db_session.rollback()
+    
+    async def cache_notification(self, notification: Notification, results: Dict):
+        """Mettre en cache la notification dans Redis"""
+        try:
+            cache_key = f"notifications:recent:{notification.user_id}"
+            notification_data = {
+                'id': str(uuid.uuid4()),
+                'type': notification.type.value,
+                'title': notification.title,
+                'message': notification.message,
+                'data': notification.data,
+                'priority': notification.priority.value,
+                'channels_used': list(results['channels'].keys()),
+                'sent_at': results['sent_at'],
+                'read': False
+            }
+            
+            await self.redis.lpush(cache_key, json.dumps(notification_data))
+            await self.redis.ltrim(cache_key, 0, 99)  # Garder les 100 dernières
+            await self.redis.expire(cache_key, 604800)  # Expire après 7 jours
+            
+        except Exception as e:
+            logger.error(f"Error caching notification: {e}")
+    
+    async def get_unread_notifications(self, user_id: str, limit: int = 50) -> List[Dict]:
+        """Récupérer les notifications non lues d'un utilisateur"""
+        try:
+            cache_key = f"notifications:user:{user_id}:unread"
+            notifications = await self.redis.lrange(cache_key, 0, limit - 1)
+            
+            return [json.loads(n) for n in notifications]
+            
+        except Exception as e:
+            logger.error(f"Error getting unread notifications: {e}")
+            return []
+    
+    async def mark_notification_as_read(self, user_id: str, notification_id: str) -> bool:
+        """Marquer une notification comme lue"""
+        try:
+            # Mettre à jour dans Redis
+            cache_key = f"notifications:user:{user_id}:unread"
+            notifications = await self.redis.lrange(cache_key, 0, -1)
+            
+            for i, notification_json in enumerate(notifications):
+                notification = json.loads(notification_json)
+                if notification['id'] == notification_id:
+                    notification['read'] = True
+                    notification['read_at'] = datetime.utcnow().isoformat()
+                    
+                    await self.redis.lset(cache_key, i, json.dumps(notification))
+                    return True
+            
+            # Mettre à jour dans la base de données
+            query = """
+                UPDATE notifications 
+                SET read = true, read_at = :read_at 
+                WHERE user_id = :user_id AND id = :notification_id
+            """
+            
+            result = await self.db_session.execute(query, {
+                'user_id': user_id,
+                'notification_id': notification_id,
+                'read_at': datetime.utcnow()
+            })
+            
+            await self.db_session.commit()
+            
+            return result.rowcount > 0
+            
+        except Exception as e:
+            logger.error(f"Error marking notification as read: {e}")
+            return False
+    
+    async def schedule_notification(self, notification: Notification, send_at: datetime):
+        """Planifier une notification pour plus tard"""
+        try:
+            job_id = f"notification:{notification.user_id}:{uuid.uuid4()}"
+            job_data = {
+                'notification': {
+                    'user_id': notification.user_id,
+                    'type': notification.type.value,
+                    'title': notification.title,
+                    'message': notification.message,
+                    'data': notification.data,
+                    'priority': notification.priority.value,
+                    'channels': notification.channels
+                },
+                'scheduled_at': datetime.utcnow().isoformat(),
+                'send_at': send_at.isoformat()
+            }
+            
+            # Stocker dans Redis avec score basé sur le temps d'envoi
+            await self.redis.zadd(
+                'scheduled_notifications',
+                {job_id: send_at.timestamp()}
+            )
+            
+            await self.redis.setex(
+                f"scheduled_notification:{job_id}",
+                604800,  # 7 jours
+                json.dumps(job_data)
+            )
+            
+            return job_id
+            
+        except Exception as e:
+            logger.error(f"Error scheduling notification: {e}")
+            raise
+    
+    async def process_scheduled_notifications(self):
+        """Traiter les notifications planifiées"""
+        try:
+            while True:
+                now = datetime.utcnow().timestamp()
+                
+                # Récupérer les jobs échus
+                job_ids = await self.redis.zrangebyscore(
+                    'scheduled_notifications',
+                    0,
+                    now,
+                    withscores=True
+                )
+                
+                for job_id, score in job_ids:
+                    try:
+                        # Récupérer les données du job
+                        job_data_json = await self.redis.get(f"scheduled_notification:{job_id}")
+                        if not job_data_json:
+                            continue
+                        
+                        job_data = json.loads(job_data_json)
+                        
+                        # Créer la notification
+                        notification = Notification(
+                            user_id=job_data['notification']['user_id'],
+                            type=NotificationType(job_data['notification']['type']),
+                            title=job_data['notification']['title'],
+                            message=job_data['notification']['message'],
+                            data=job_data['notification']['data'],
+                            priority=NotificationPriority(job_data['notification']['priority']),
+                            channels=job_data['notification'].get('channels')
+                        )
+                        
+                        # Envoyer la notification
+                        await self.send_notification(notification)
+                        
+                        # Supprimer le job
+                        await self.redis.zrem('scheduled_notifications', job_id)
+                        await self.redis.delete(f"scheduled_notification:{job_id}")
+                        
+                    except Exception as e:
+                        logger.error(f"Error processing scheduled notification {job_id}: {e}")
+                        continue
+                
+                # Attendre avant la prochaine vérification
+                await asyncio.sleep(60)  # Vérifier toutes les minutes
+                
+        except Exception as e:
+            logger.error(f"Error in scheduled notifications processor: {e}")
+8.2 Service d'Analytics et Reporting
+python
+# analytics_service.py - Service d'analytics et reporting
+import asyncio
+import logging
+from datetime import datetime, timedelta
+from typing import Dict, List, Optional, Any, Tuple
+import pandas as pd
+import numpy as np
+from scipy import stats
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+import json
+from redis import Redis
+from sqlalchemy.orm import Session
+import psycopg2
+from psycopg2.extras import RealDictCursor
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
+class AnalyticsService:
+    def __init__(self, db_session: Session, redis_client: Redis):
+        self.db_session = db_session
+        self.redis = redis_client
+        self.conn = psycopg2.connect(
+            host=os.getenv('DB_HOST'),
+            database=os.getenv('DB_NAME'),
+            user=os.getenv('DB_USER'),
+            password=os.getenv('DB_PASSWORD')
+        )
+    
+    async def calculate_trade_analytics(self, user_id: str, period: str = '30d') -> Dict[str, Any]:
+        """
+        Calculer les analytics pour les trades d'un utilisateur
+        """
+        try:
+            # Déterminer la période
+            end_date = datetime.utcnow()
+            start_date = self.get_period_start_date(end_date, period)
+            
+            # Récupérer les trades
+            trades = await self.get_user_trades(user_id, start_date, end_date)
+            
+            if not trades:
+                return self.get_empty_analytics()
+            
+            # Convertir en DataFrame
+            df = pd.DataFrame(trades)
+            
+            # Calculer les métriques de base
+            total_trades = len(df)
+            winning_trades = len(df[df['pnl'] > 0])
+            losing_trades = len(df[df['pnl'] <= 0])
+            breakeven_trades = len(df[df['pnl'] == 0])
+            
+            win_rate = (winning_trades / total_trades * 100) if total_trades > 0 else 0
+            
+            # Calculer les P&L
+            total_pnl = df['pnl'].sum()
+            avg_pnl = df['pnl'].mean()
+            median_pnl = df['pnl'].median()
+            
+            # Séparer les gains et les pertes
+            winning_pnl = df[df['pnl'] > 0]['pnl']
+            losing_pnl = df[df['pnl'] < 0]['pnl']
+            
+            avg_win = winning_pnl.mean() if len(winning_pnl) > 0 else 0
+            avg_loss = losing_pnl.mean() if len(losing_pnl) > 0 else 0
+            
+            # Calculer le profit factor
+            gross_profit = winning_pnl.sum() if len(winning_pnl) > 0 else 0
+            gross_loss = abs(losing_pnl.sum()) if len(losing_pnl) > 0 else 0
+            
+            profit_factor = gross_profit / gross_loss if gross_loss > 0 else float('inf')
+            
+            # Calculer l'expectancy
+            if total_trades > 0:
+                expectancy = (win_rate / 100 * avg_win) - ((100 - win_rate) / 100 * abs(avg_loss))
+            else:
+                expectancy = 0
+            
+            # Calculer le drawdown
+            equity_curve = await self.calculate_equity_curve(user_id, start_date, end_date)
+            max_drawdown, max_drawdown_pct = self.calculate_max_drawdown(equity_curve)
+            
+            # Calculer le ratio de Sharpe
+            sharpe_ratio = self.calculate_sharpe_ratio(df, period)
+            
+            # Calculer le ratio de Sortino
+            sortino_ratio = self.calculate_sortino_ratio(df, period)
+            
+            # Calculer les statistiques avancées
+            pnl_std = df['pnl'].std()
+            pnl_skew = df['pnl'].skew()
+            pnl_kurtosis = df['pnl'].kurtosis()
+            
+            # Calculer les métriques par symbole
+            symbol_metrics = self.calculate_symbol_metrics(df)
+            
+            # Calculer les métriques par timeframe
+            timeframe_metrics = self.calculate_timeframe_metrics(df)
+            
+            # Calculer les métriques par robot
+            robot_metrics = await self.calculate_robot_metrics(user_id, start_date, end_date)
+            
+            # Calculer les corrélations
+            correlations = await self.calculate_correlations(user_id, start_date, end_date)
+            
+            # Préparer les graphiques
+            charts = await self.generate_analytics_charts(user_id, start_date, end_date, df)
+            
+            return {
+                'period': {
+                    'start': start_date.isoformat(),
+                    'end': end_date.isoformat(),
+                    'days': (end_date - start_date).days
+                },
+                'summary': {
+                    'total_trades': total_trades,
+                    'winning_trades': winning_trades,
+                    'losing_trades': losing_trades,
+                    'breakeven_trades': breakeven_trades,
+                    'win_rate': round(win_rate, 2),
+                    'total_pnl': round(total_pnl, 2),
+                    'avg_pnl': round(avg_pnl, 2),
+                    'median_pnl': round(median_pnl, 2)
+                },
+                'performance': {
+                    'avg_win': round(avg_win, 2),
+                    'avg_loss': round(avg_loss, 2),
+                    'profit_factor': round(profit_factor, 2),
+                    'expectancy': round(expectancy, 2),
+                    'max_drawdown': round(max_drawdown, 2),
+                    'max_drawdown_pct': round(max_drawdown_pct, 2),
+                    'sharpe_ratio': round(sharpe_ratio, 2),
+                    'sortino_ratio': round(sortino_ratio, 2)
+                },
+                'statistics': {
+                    'pnl_std': round(pnl_std, 2),
+                    'pnl_skew': round(pnl_skew, 2),
+                    'pnl_kurtosis': round(pnl_kurtosis, 2),
+                    'best_trade': round(df['pnl'].max(), 2),
+                    'worst_trade': round(df['pnl'].min(), 2),
+                    'largest_winning_streak': self.calculate_largest_winning_streak(df),
+                    'largest_losing_streak': self.calculate_largest_losing_streak(df)
+                },
+                'breakdown': {
+                    'by_symbol': symbol_metrics,
+                    'by_timeframe': timeframe_metrics,
+                    'by_robot': robot_metrics
+                },
+                'correlations': correlations,
+                'charts': charts,
+                'recommendations': await self.generate_recommendations(user_id, df)
+            }
+            
+        except Exception as e:
+            logger.error(f"Error calculating trade analytics: {e}")
+            return self.get_empty_analytics()
+    
+    async def get_user_trades(self, user_id: str, start_date: datetime, end_date: datetime) -> List[Dict]:
+        """Récupérer les trades d'un utilisateur"""
+        try:
+            query = """
+                SELECT 
+                    t.id, t.symbol, t.direction, t.entry_price, t.exit_price,
+                    t.volume, t.pnl, t.pnl_percentage, t.status, t.entry_time,
+                    t.exit_time, t.take_profit, t.stop_loss, t.robot_id,
+                    t.trade_type, t.mt5_ticket_id, t.commission, t.swap
+                FROM trades t
+                WHERE t.user_id = %s
+                    AND t.entry_time BETWEEN %s AND %s
+                    AND t.status = 'closed'
+                ORDER BY t.entry_time
+            """
+            
+            with self.conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(query, (user_id, start_date, end_date))
+                trades = cursor.fetchall()
+            
+            return [dict(trade) for trade in trades]
+            
+        except Exception as e:
+            logger.error(f"Error fetching user trades: {e}")
+            return []
+    
+    def get_period_start_date(self, end_date: datetime, period: str) -> datetime:
+        """Calculer la date de début en fonction de la période"""
+        periods = {
+            '7d': timedelta(days=7),
+            '30d': timedelta(days=30),
+            '90d': timedelta(days=90),
+            '180d': timedelta(days=180),
+            '1y': timedelta(days=365),
+            'all': timedelta(days=365*10)  # 10 ans
+        }
+        
+        delta = periods.get(period, periods['30d'])
+        return end_date - delta
+    
+    async def calculate_equity_curve(self, user_id: str, start_date: datetime, end_date: datetime) -> List[Dict]:
+        """Calculer la courbe d'equity"""
+        try:
+            query = """
+                SELECT 
+                    DATE(entry_time) as date,
+                    SUM(pnl) OVER (ORDER BY entry_time) as equity
+                FROM trades
+                WHERE user_id = %s
+                    AND entry_time BETWEEN %s AND %s
+                    AND status = 'closed'
+                ORDER BY entry_time
+            """
+            
+            with self.conn.cursor() as cursor:
+                cursor.execute(query, (user_id, start_date, end_date))
+                results = cursor.fetchall()
+            
+            equity_curve = []
+            cumulative_equity = 0
+            
+            for row in results:
+                date, pnl = row
+                cumulative_equity += pnl
+                equity_curve.append({
+                    'date': date,
+                    'equity': cumulative_equity,
+                    'pnl': pnl
+                })
+            
+            return equity_curve
+            
+        except Exception as e:
+            logger.error(f"Error calculating equity curve: {e}")
+            return []
+    
+    def calculate_max_drawdown(self, equity_curve: List[Dict]) -> Tuple[float, float]:
+        """Calculer le maximum drawdown"""
+        if not equity_curve:
+            return 0.0, 0.0
+        
+        equity_values = [e['equity'] for e in equity_curve]
+        
+        peak = equity_values[0]
+        max_drawdown = 0
+        max_drawdown_pct = 0
+        
+        for equity in equity_values:
+            if equity > peak:
+                peak = equity
+            
+            drawdown = peak - equity
+            drawdown_pct = (drawdown / peak) * 100 if peak != 0 else 0
+            
+            if drawdown > max_drawdown:
+                max_drawdown = drawdown
+                max_drawdown_pct = drawdown_pct
+        
+        return max_drawdown, max_drawdown_pct
+    
+    def calculate_sharpe_ratio(self, trades_df: pd.DataFrame, period: str) -> float:
+        """Calculer le ratio de Sharpe"""
+        if len(trades_df) < 2:
+            return 0.0
+        
+        # Taux sans risque (annualisé)
+        risk_free_rate = 0.02  # 2% par an
+        
+        # Calculer les rendements
+        returns = trades_df['pnl_percentage'] / 100
+        
+        # Annualisation factor basé sur la période
+        periods_per_year = {
+            '7d': 52,
+            '30d': 12,
+            '90d': 4,
+            '180d': 2,
+            '1y': 1,
+            'all': 1
+        }
+        
+        n_periods = periods_per_year.get(period, 12)
+        
+        # Calculer le ratio de Sharpe
+        excess_returns = returns - (risk_free_rate / n_periods)
+        sharpe_ratio = np.sqrt(n_periods) * (excess_returns.mean() / returns.std()) if returns.std() != 0 else 0
+        
+        return sharpe_ratio
+    
+    def calculate_sortino_ratio(self, trades_df: pd.DataFrame, period: str) -> float:
+        """Calculer le ratio de Sortino"""
+        if len(trades_df) < 2:
+            return 0.0
+        
+        # Taux sans risque (annualisé)
+        risk_free_rate = 0.02
+        
+        # Calculer les rendements
+        returns = trades_df['pnl_percentage'] / 100
+        
+        # Annualisation factor
+        periods_per_year = {
+            '7d': 52,
+            '30d': 12,
+            '90d': 4,
+            '180d': 2,
+            '1y': 1,
+            'all': 1
+        }
+        
+        n_periods = periods_per_year.get(period, 12)
+        
+        # Calculer les rendements négatifs
+        negative_returns = returns[returns < 0]
+        
+        # Calculer le ratio de Sortino
+        excess_returns = returns.mean() - (risk_free_rate / n_periods)
+        downside_std = negative_returns.std() if len(negative_returns) > 0 else 0
+        
+        sortino_ratio = np.sqrt(n_periods) * (excess_returns / downside_std) if downside_std != 0 else 0
+        
+        return sortino_ratio
+    
+    def calculate_symbol_metrics(self, trades_df: pd.DataFrame) -> Dict[str, Any]:
+        """Calculer les métriques par symbole"""
+        if trades_df.empty:
+            return {}
+        
+        symbol_groups = trades_df.groupby('symbol')
+        
+        metrics_by_symbol = {}
+        for symbol, group in symbol_groups:
+            total_trades = len(group)
+            winning_trades = len(group[group['pnl'] > 0])
+            win_rate = (winning_trades / total_trades * 100) if total_trades > 0 else 0
+            total_pnl = group['pnl'].sum()
+            avg_pnl = group['pnl'].mean()
+            
+            metrics_by_symbol[symbol] = {
+                'total_trades': total_trades,
+                'winning_trades': winning_trades,
+                'win_rate': round(win_rate, 2),
+                'total_pnl': round(total_pnl, 2),
+                'avg_pnl': round(avg_pnl, 2),
+                'best_trade': round(group['pnl'].max(), 2),
+                'worst_trade': round(group['pnl'].min(), 2)
+            }
+        
+        return metrics_by_symbol
+    
+    def calculate_timeframe_metrics(self, trades_df: pd.DataFrame) -> Dict[str, Any]:
+        """Calculer les métriques par timeframe"""
+        if trades_df.empty:
+            return {}
+        
+        # Extraire l'heure du trade
+        trades_df['hour'] = pd.to_datetime(trades_df['entry_time']).dt.hour
+        
+        # Regrouper par heure
+        hour_groups = trades_df.groupby('hour')
+        
+        metrics_by_hour = {}
+        for hour, group in hour_groups:
+            total_trades = len(group)
+            winning_trades = len(group[group['pnl'] > 0])
+            win_rate = (winning_trades / total_trades * 100) if total_trades > 0 else 0
+            total_pnl = group['pnl'].sum()
+            
+            metrics_by_hour[f"{hour:02d}:00"] = {
+                'total_trades': total_trades,
+                'winning_trades': winning_trades,
+                'win_rate': round(win_rate, 2),
+                'total_pnl': round(total_pnl, 2)
+            }
+        
+        return metrics_by_hour
+    
+    async def calculate_robot_metrics(self, user_id: str, start_date: datetime, end_date: datetime) -> Dict[str, Any]:
+        """Calculer les métriques par robot"""
+        try:
+            query = """
+                SELECT 
+                    r.id as robot_id,
+                    r.name as robot_name,
+                    COUNT(t.id) as total_trades,
+                    COUNT(CASE WHEN t.pnl > 0 THEN 1 END) as winning_trades,
+                    SUM(t.pnl) as total_pnl,
+                    AVG(t.pnl) as avg_pnl
+                FROM robots r
+                LEFT JOIN trades t ON r.id = t.robot_id
+                    AND t.entry_time BETWEEN %s AND %s
+                    AND t.status = 'closed'
+                WHERE r.user_id = %s
+                GROUP BY r.id, r.name
+                HAVING COUNT(t.id) > 0
+            """
+            
+            with self.conn.cursor(cursor_factory=RealDictCursor) as cursor:
+                cursor.execute(query, (start_date, end_date, user_id))
+                results = cursor.fetchall()
+            
+            metrics_by_robot = {}
+            for row in results:
+                total_trades = row['total_trades']
+                winning_trades = row['winning_trades']
+                win_rate = (winning_trades / total_trades * 100) if total_trades > 0 else 0
+                
+                metrics_by_robot[row['robot_name']] = {
+                    'robot_id': row['robot_id'],
+                    'total_trades': total_trades,
+                    'winning_trades': winning_trades,
+                    'win_rate': round(win_rate, 2),
+                    'total_pnl': round(float(row['total_pnl'] or 0), 2),
+                    'avg_pnl': round(float(row['avg_pnl'] or 0), 2)
+                }
+            
+            return metrics_by_robot
+            
+        except Exception as e:
+            logger.error(f"Error calculating robot metrics: {e}")
+            return {}
+    
+    async def calculate_correlations(self, user_id: str, start_date: datetime, end_date: datetime) -> Dict[str, Any]:
+        """Calculer les corrélations entre les métriques"""
+        try:
+            query = """
+                SELECT 
+                    t.pnl,
+                    t.volume,
+                    t.pnl_percentage,
+                    EXTRACT(HOUR FROM t.entry_time) as trade_hour,
+                    CASE 
+                        WHEN t.direction = 'buy' THEN 1
+                        ELSE -1
+                    END as direction_factor
+                FROM trades t
+                WHERE t.user_id = %s
+                    AND t.entry_time BETWEEN %s AND %s
+                    AND t.status = 'closed'
+            """
+            
+            with self.conn.cursor() as cursor:
+                cursor.execute(query, (user_id, start_date, end_date))
+                results = cursor.fetchall()
+            
+            if len(results) < 10:
+                return {}
+            
+            df = pd.DataFrame(results, columns=['pnl', 'volume', 'pnl_percentage', 'trade_hour', 'direction_factor'])
+            
+            # Calculer les corrélations
+            correlation_matrix = df.corr()
+            
+            # Convertir en format dictionnaire
+            correlations = {}
+            for i, row in correlation_matrix.iterrows():
+                correlations[i] = {}
+                for j, value in row.items():
+                    correlations[i][j] = round(value, 4)
+            
+            return correlations
+            
+        except Exception as e:
+            logger.error(f"Error calculating correlations: {e}")
+            return {}
+    
+    def calculate_largest_winning_streak(self, trades_df: pd.DataFrame) -> int:
+        """Calculer la plus grande série de gains consécutifs"""
+        if trades_df.empty:
+            return 0
+        
+        current_streak = 0
+        max_streak = 0
+        
+        for pnl in trades_df['pnl']:
+            if pnl > 0:
+                current_streak += 1
+                max_streak = max(max_streak, current_streak)
+            else:
+                current_streak = 0
+        
+        return max_streak
+    
+    def calculate_largest_losing_streak(self, trades_df: pd.DataFrame) -> int:
+        """Calculer la plus grande série de pertes consécutives"""
+        if trades_df.empty:
+            return 0
+        
+        current_streak = 0
+        max_streak = 0
+        
+        for pnl in trades_df['pnl']:
+            if pnl <= 0:
+                current_streak += 1
+                max_streak = max(max_streak, current_streak)
+            else:
+                current_streak = 0
+        
+        return max_streak
+    
+    async def generate_analytics_charts(self, user_id: str, start_date: datetime, 
+                                       end_date: datetime, trades_df: pd.DataFrame) -> Dict[str, Any]:
+        """Générer les graphiques d'analytics"""
+        charts = {}
+        
+        try:
+            # 1. Graphique de la courbe d'equity
+            equity_curve = await self.calculate_equity_curve(user_id, start_date, end_date)
+            if equity_curve:
+                charts['equity_curve'] = self.create_equity_chart(equity_curve)
+            
+            # 2. Graphique des P&L par jour
+            charts['daily_pnl'] = self.create_daily_pnl_chart(trades_df)
+            
+            # 3. Graphique de distribution des P&L
+            charts['pnl_distribution'] = self.create_pnl_distribution_chart(trades_df)
+            
+            # 4. Heatmap des performances par heure
+            charts['performance_heatmap'] = self.create_performance_heatmap(trades_df)
+            
+            # 5. Graphique des métriques par symbole
+            charts['symbol_performance'] = self.create_symbol_performance_chart(trades_df)
+            
+            # 6. Graphique de drawdown
+            charts['drawdown_chart'] = self.create_drawdown_chart(equity_curve)
+            
+        except Exception as e:
+            logger.error(f"Error generating charts: {e}")
+        
+        return charts
+    
+    def create_equity_chart(self, equity_curve: List[Dict]) -> Dict[str, Any]:
+        """Créer un graphique de courbe d'equity"""
+        if not equity_curve:
+            return {}
+        
+        dates = [e['date'] for e in equity_curve]
+        equity_values = [e['equity'] for e in equity_curve]
+        
+        fig = go.Figure()
+        
+        fig.add_trace(go.Scatter(
+            x=dates,
+            y=equity_values,
+            mode='lines',
+            name='Equity',
+            line=dict(color='#1890ff', width=2),
+            fill='tozeroy',
+            fillcolor='rgba(24, 144, 255, 0.1)'
+        ))
+        
+        fig.update_layout(
+            title='Equity Curve',
+            xaxis_title='Date',
+            yaxis_title='Equity ($)',
+            hovermode='x unified',
+            template='plotly_white',
+            height=400
+        )
+        
+        return fig.to_dict()
+    
+    def create_daily_pnl_chart(self, trades_df: pd.DataFrame) -> Dict[str, Any]:
+        """Créer un graphique des P&L par jour"""
+        if trades_df.empty:
+            return {}
+        
+        # Grouper par jour
+        trades_df['date'] = pd.to_datetime(trades_df['entry_time']).dt.date
+        daily_pnl = trades_df.groupby('date')['pnl'].sum().reset_index()
+        
+        fig = go.Figure()
+        
+        # Ajouter les barres (rouge pour négatif, vert pour positif)
+        colors = ['#ff4d4f' if pnl < 0 else '#52c41a' for pnl in daily_pnl['pnl']]
+        
+        fig.add_trace(go.Bar(
+            x=daily_pnl['date'],
+            y=daily_pnl['pnl'],
+            name='Daily P&L',
+            marker_color=colors,
+            marker_line_width=0
+        ))
+        
+        fig.update_layout(
+            title='Daily P&L',
+            xaxis_title='Date',
+            yaxis_title='P&L ($)',
+            hovermode='x unified',
+            template='plotly_white',
+            height=400
+        )
+        
+        return fig.to_dict()
+    
+    def create_pnl_distribution_chart(self, trades_df: pd.DataFrame) -> Dict[str, Any]:
+        """Créer un histogramme de distribution des P&L"""
+        if trades_df.empty:
+            return {}
+        
+        fig = go.Figure()
+        
+        fig.add_trace(go.Histogram(
+            x=trades_df['pnl'],
+            name='P&L Distribution',
+            nbinsx=50,
+            marker_color='#1890ff',
+            opacity=0.7
+        ))
+        
+        # Ajouter une ligne pour la moyenne
+        mean_pnl = trades_df['pnl'].mean()
+        fig.add_vline(
+            x=mean_pnl,
+            line_dash="dash",
+            line_color="red",
+            annotation_text=f"Mean: ${mean_pnl:.2f}"
+        )
+        
+        fig.update_layout(
+            title='P&L Distribution',
+            xaxis_title='P&L ($)',
+            yaxis_title='Frequency',
+            template='plotly_white',
+            height=400
+        )
+        
+        return fig.to_dict()
+    
+    def create_performance_heatmap(self, trades_df: pd.DataFrame) -> Dict[str, Any]:
+        """Créer une heatmap des performances par heure"""
+        if trades_df.empty:
+            return {}
+        
+        # Extraire l'heure et le jour de la semaine
+        trades_df['hour'] = pd.to_datetime(trades_df['entry_time']).dt.hour
+        trades_df['weekday'] = pd.to_datetime(trades_df['entry_time']).dt.day_name()
+        
+        # Pivoter pour créer la heatmap
+        heatmap_data = trades_df.pivot_table(
+            index='weekday',
+            columns='hour',
+            values='pnl',
+            aggfunc='sum',
+            fill_value=0
+        )
+        
+        # Réorganiser les jours de la semaine
+        days_order = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+        heatmap_data = heatmap_data.reindex(days_order)
+        
+        fig = go.Figure(data=go.Heatmap(
+            z=heatmap_data.values,
+            x=heatmap_data.columns,
+            y=heatmap_data.index,
+            colorscale='RdYlGn',
+            zmid=0,
+            colorbar=dict(title='P&L ($)')
+        ))
+        
+        fig.update_layout(
+            title='Performance Heatmap (by Hour & Day)',
+            xaxis_title='Hour',
+            yaxis_title='Day',
+            template='plotly_white',
+            height=400
+        )
+        
+        return fig.to_dict()
+    
+    def create_symbol_performance_chart(self, trades_df: pd.DataFrame) -> Dict[str, Any]:
+        """Créer un graphique des performances par symbole"""
+        if trades_df.empty:
+            return {}
+        
+        # Calculer les métriques par symbole
+        symbol_stats = trades_df.groupby('symbol').agg({
+            'pnl': ['sum', 'mean', 'count'],
+            'pnl_percentage': 'mean'
+        }).round(2)
+        
+        symbol_stats.columns = ['total_pnl', 'avg_pnl', 'trade_count', 'avg_pnl_pct']
+        symbol_stats = symbol_stats.sort_values('total_pnl', ascending=False).head(10)
+        
+        fig = make_subplots(
+            rows=2, cols=1,
+            subplot_titles=('Total P&L by Symbol', 'Average P&L % by Symbol'),
+            vertical_spacing=0.15
+        )
+        
+        # Graphique 1: Total P&L
+        fig.add_trace(
+            go.Bar(
+                x=symbol_stats.index,
+                y=symbol_stats['total_pnl'],
+                name='Total P&L',
+                marker_color=['#52c41a' if pnl > 0 else '#ff4d4f' for pnl in symbol_stats['total_pnl']]
+            ),
+            row=1, col=1
+        )
+        
+        # Graphique 2: Average P&L %
+        fig.add_trace(
+            go.Bar(
+                x=symbol_stats.index,
+                y=symbol_stats['avg_pnl_pct'],
+                name='Avg P&L %',
+                marker_color='#1890ff'
+            ),
+            row=2, col=1
+        )
+        
+        fig.update_layout(
+            height=600,
+            template='plotly_white',
+            showlegend=False
+        )
+        
+        fig.update_xaxes(title_text="Symbol", row=2, col=1)
+        fig.update_yaxes(title_text="Total P&L ($)", row=1, col=1)
+        fig.update_yaxes(title_text="Average P&L %", row=2, col=1)
+        
+        return fig.to_dict()
+    
+    def create_drawdown_chart(self, equity_curve: List[Dict]) -> Dict[str, Any]:
+        """Créer un graphique de drawdown"""
+        if not equity_curve:
+            return {}
+        
+        dates = [e['date'] for e in equity_curve]
+        equity_values = [e['equity'] for e in equity_curve]
+        
+        # Calculer le drawdown
+        peak = equity_values[0]
+        drawdowns = []
+        
+        for equity in equity_values:
+            if equity > peak:
+                peak = equity
+            drawdown = ((peak - equity) / peak) * 100 if peak != 0 else 0
+            drawdowns.append(drawdown)
+        
+        fig = go.Figure()
+        
+        fig.add_trace(go.Scatter(
+            x=dates,
+            y=drawdowns,
+            mode='lines',
+            name='Drawdown %',
+            line=dict(color='#ff4d4f', width=2),
+            fill='tozeroy',
+            fillcolor='rgba(255, 77, 79, 0.2)'
+        ))
+        
+        fig.update_layout(
+            title='Drawdown Analysis',
+            xaxis_title='Date',
+            yaxis_title='Drawdown (%)',
+            hovermode='x unified',
+            template='plotly_white',
+            height=400
+        )
+        
+        return fig.to_dict()
+    
+    async def generate_recommendations(self, user_id: str, trades_df: pd.DataFrame) -> List[Dict[str, Any]]:
+        """Générer des recommandations basées sur les analytics"""
+        recommendations = []
+        
+        if trades_df.empty:
+            return recommendations
+        
+        # 1. Vérifier le win rate
+        win_rate = len(trades_df[trades_df['pnl'] > 0]) / len(trades_df) * 100
+        if win_rate < 40:
+            recommendations.append({
+                'type': 'warning',
+                'title': 'Low Win Rate',
+                'message': f'Your win rate is {win_rate:.1f}%. Consider reviewing your strategy or risk management.',
+                'action': 'Review trading strategy',
+                'priority': 'high'
+            })
+        
+        # 2. Vérifier le profit factor
+        winning_trades = trades_df[trades_df['pnl'] > 0]['pnl'].sum()
+        losing_trades = abs(trades_df[trades_df['pnl'] < 0]['pnl'].sum())
+        
+        if losing_trades > 0:
+            profit_factor = winning_trades / losing_trades
+            if profit_factor < 1.2:
+                recommendations.append({
+                    'type': 'warning',
+                    'title': 'Low Profit Factor',
+                    'message': f'Your profit factor is {profit_factor:.2f}. Aim for at least 1.5.',
+                    'action': 'Improve risk/reward ratio',
+                    'priority': 'medium'
+                })
+        
+        # 3. Vérifier le drawdown
+        equity_curve = await self.calculate_equity_curve(
+            user_id,
+            trades_df['entry_time'].min(),
+            trades_df['entry_time'].max()
+        )
+        
+        if equity_curve:
+            max_drawdown, max_drawdown_pct = self.calculate_max_drawdown(equity_curve)
+            if max_drawdown_pct > 20:
+                recommendations.append({
+                    'type': 'danger',
+                    'title': 'High Drawdown',
+                    'message': f'Maximum drawdown is {max_drawdown_pct:.1f}%. Consider reducing position sizes.',
+                    'action': 'Adjust risk management',
+                    'priority': 'high'
+                })
+        
+        # 4. Vérifier la concentration
+        if len(trades_df) > 10:
+            symbol_counts = trades_df['symbol'].value_counts()
+            top_symbol = symbol_counts.index[0]
+            top_symbol_pct = (symbol_counts.iloc[0] / len(trades_df)) * 100
+            
+            if top_symbol_pct > 50:
+                recommendations.append({
+                    'type': 'info',
+                    'title': 'High Concentration',
+                    'message': f'{top_symbol_pct:.1f}% of your trades are in {top_symbol}. Consider diversifying.',
+                    'action': 'Diversify trading portfolio',
+                    'priority': 'low'
+                })
+        
+        # 5. Vérifier les heures de trading
+        trades_df['hour'] = pd.to_datetime(trades_df['entry_time']).dt.hour
+        hour_performance = trades_df.groupby('hour')['pnl'].mean()
+        
+        if len(hour_performance) > 1:
+            best_hour = hour_performance.idxmax()
+            worst_hour = hour_performance.idxmin()
+            
+            if hour_performance.max() > 0 and hour_performance.min() < 0:
+                recommendations.append({
+                    'type': 'success',
+                    'title': 'Optimal Trading Hours',
+                    'message': f'You perform best at {best_hour:02d}:00 and worst at {worst_hour:02d}:00.',
+                    'action': 'Focus on best performing hours',
+                    'priority': 'medium'
+                })
+        
+        return recommendations
+    
+    def get_empty_analytics(self) -> Dict[str, Any]:
+        """Retourner des analytics vides"""
+        return {
+            'period': {
+                'start': None,
+                'end': None,
+                'days': 0
+            },
+            'summary': {
+                'total_trades': 0,
+                'winning_trades': 0,
+                'losing_trades': 0,
+                'breakeven_trades': 0,
+                'win_rate': 0,
+                'total_pnl': 0,
+                'avg_pnl': 0,
+                'median_pnl': 0
+            },
+            'performance': {
+                'avg_win': 0,
+                'avg_loss': 0,
+                'profit_factor': 0,
+                'expectancy': 0,
+                'max_drawdown': 0,
+                'max_drawdown_pct': 0,
+                'sharpe_ratio': 0,
+                'sortino_ratio': 0
+            },
+            'statistics': {
+                'pnl_std': 0,
+                'pnl_skew': 0,
+                'pnl_kurtosis': 0,
+                'best_trade': 0,
+                'worst_trade': 0,
+                'largest_winning_streak': 0,
+                'largest_losing_streak': 0
+            },
+            'breakdown': {
+                'by_symbol': {},
+                'by_timeframe': {},
+                'by_robot': {}
+            },
+            'correlations': {},
+            'charts': {},
+            'recommendations': []
+        }
+    
+    async def generate_report(self, user_id: str, report_type: str, 
+                            start_date: datetime, end_date: datetime) -> Dict[str, Any]:
+        """Générer un rapport détaillé"""
+        try:
+            # Calculer les analytics
+            analytics = await self.calculate_trade_analytics(
+                user_id, 
+                self.determine_period_from_dates(start_date, end_date)
+            )
+            
+            # Générer le rapport au format PDF
+            pdf_report = await self.generate_pdf_report(user_id, analytics, start_date, end_date)
+            
+            # Générer le rapport au format Excel
+            excel_report = await self.generate_excel_report(user_id, analytics, start_date, end_date)
+            
+            return {
+                'report_id': str(uuid.uuid4()),
+                'user_id': user_id,
+                'type': report_type,
+                'period': {
+                    'start': start_date.isoformat(),
+                    'end': end_date.isoformat()
+                },
+                'generated_at': datetime.utcnow().isoformat(),
+                'analytics': analytics,
+                'downloads': {
+                    'pdf': pdf_report,
+                    'excel': excel_report
+                }
+            }
+            
+        except Exception as e:
+            logger.error(f"Error generating report: {e}")
+            raise
+    
+    def determine_period_from_dates(self, start_date: datetime, end_date: datetime) -> str:
+        """Déterminer la période à partir des dates"""
+        days_diff = (end_date - start_date).days
+        
+        if days_diff <= 7:
+            return '7d'
+        elif days_diff <= 30:
+            return '30d'
+        elif days_diff <= 90:
+            return '90d'
+        elif days_diff <= 180:
+            return '180d'
+        elif days_diff <= 365:
+            return '1y'
+        else:
+            return 'all'
+    
+    async def generate_pdf_report(self, user_id: str, analytics: Dict, 
+                                 start_date: datetime, end_date: datetime) -> Dict[str, Any]:
+        """Générer un rapport PDF"""
+        # TODO: Implémenter la génération PDF avec ReportLab ou WeasyPrint
+        return {
+            'url': f"/reports/{user_id}/{start_date.date()}_{end_date.date()}.pdf",
+            'size': '1.2 MB',
+            'pages': 10
+        }
+    
+    async def generate_excel_report(self, user_id: str, analytics: Dict,
+                                   start_date: datetime, end_date: datetime) -> Dict[str, Any]:
+        """Générer un rapport Excel"""
+        # TODO: Implémenter la génération Excel avec pandas et openpyxl
+        return {
+            'url': f"/reports/{user_id}/{start_date.date()}_{end_date.date()}.xlsx",
+            'size': '850 KB',
+            'sheets': ['Summary', 'Trades', 'Analytics', 'Charts']
+        }
+9. Composants Frontend Manquants
+9.1 Hook useWebSocket personnalisé
+typescript
+// useWebSocket.ts - Hook WebSocket personnalisé
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { notification } from 'antd';
+
+interface WebSocketMessage {
+  type: string;
+  data: any;
+  timestamp: string;
+}
+
+interface WebSocketOptions {
+  url: string;
+  autoConnect?: boolean;
+  reconnectInterval?: number;
+  maxReconnectAttempts?: number;
+  onMessage?: (message: WebSocketMessage) => void;
+  onOpen?: () => void;
+  onClose?: () => void;
+  onError?: (error: Event) => void;
+}
+
+export const useWebSocket = (options: WebSocketOptions) => {
+  const {
+    url,
+    autoConnect = true,
+    reconnectInterval = 5000,
+    maxReconnectAttempts = 10,
+    onMessage,
+    onOpen,
+    onClose,
+    onError
+  } = options;
+
+  const [isConnected, setIsConnected] = useState(false);
+  const [reconnectAttempts, setReconnectAttempts] = useState(0);
+  const [lastMessage, setLastMessage] = useState<WebSocketMessage | null>(null);
+  
+  const wsRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const messageQueueRef = useRef<WebSocketMessage[]>([]);
+
+  const connect = useCallback(() => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      console.log('WebSocket already connected');
+      return;
+    }
+
+    try {
+      // Ajouter le token d'authentification à l'URL
+      const token = localStorage.getItem('auth_token');
+      const wsUrl = token ? `${url}?token=${token}` : url;
+
+      wsRef.current = new WebSocket(wsUrl);
+
+      wsRef.current.onopen = () => {
+        console.log('WebSocket connected');
+        setIsConnected(true);
+        setReconnectAttempts(0);
+        
+        // Envoyer les messages en attente
+        if (messageQueueRef.current.length > 0) {
+          messageQueueRef.current.forEach(message => {
+            send(message);
+          });
+          messageQueueRef.current = [];
+        }
+        
+        if (onOpen) onOpen();
+      };
+
+      wsRef.current.onmessage = (event) => {
+        try {
+          const message: WebSocketMessage = JSON.parse(event.data);
+          setLastMessage(message);
+          
+          if (onMessage) {
+            onMessage(message);
+          }
+          
+          // Gérer les messages système
+          handleSystemMessage(message);
+        } catch (error) {
+          console.error('Error parsing WebSocket message:', error);
+        }
+      };
+
+      wsRef.current.onclose = (event) => {
+        console.log('WebSocket disconnected:', event.code, event.reason);
+        setIsConnected(false);
+        
+        if (onClose) onClose();
+        
+        // Tentative de reconnexion
+        if (reconnectAttempts < maxReconnectAttempts) {
+          reconnectTimerRef.current = setTimeout(() => {
+            setReconnectAttempts(prev => prev + 1);
+            connect();
+          }, reconnectInterval);
+        } else {
+          notification.error({
+            message: 'Connection Lost',
+            description: 'Unable to reconnect to the server. Please refresh the page.',
+            duration: 0
+          });
+        }
+      };
+
+      wsRef.current.onerror = (error) => {
+        console.error('WebSocket error:', error);
+        setIsConnected(false);
+        
+        if (onError) onError(error);
+      };
+    } catch (error) {
+      console.error('Error creating WebSocket:', error);
+    }
+  }, [url, onOpen, onMessage, onClose, onError, reconnectInterval, maxReconnectAttempts, reconnectAttempts]);
+
+  const disconnect = useCallback(() => {
+    if (reconnectTimerRef.current) {
+      clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+
+    if (wsRef.current) {
+      wsRef.current.close();
+      wsRef.current = null;
+      setIsConnected(false);
+    }
+  }, []);
+
+  const send = useCallback((message: WebSocketMessage) => {
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify(message));
+    } else {
+      // Mettre en file d'attente si non connecté
+      messageQueueRef.current.push(message);
+      console.log('Message queued, waiting for connection...');
+    }
+  }, []);
+
+  const handleSystemMessage = useCallback((message: WebSocketMessage) => {
+    switch (message.type) {
+      case 'ping':
+        // Répondre au ping
+        send({ type: 'pong', data: {}, timestamp: new Date().toISOString() });
+        break;
+        
+      case 'notification':
+        // Afficher une notification système
+        notification.info({
+          message: message.data.title,
+          description: message.data.message,
+          duration: 5
+        });
+        break;
+        
+      case 'trade_update':
+        // Mettre à jour les trades en temps réel
+        break;
+        
+      case 'robot_status':
+        // Mettre à jour le statut du robot
+        break;
+        
+      case 'signal_generated':
+        // Afficher un nouveau signal
+        notification.success({
+          message: 'New Trading Signal',
+          description: message.data.message,
+          duration: 10,
+          onClick: () => {
+            window.location.href = `/signals/${message.data.signal_id}`;
+          }
+        });
+        break;
+    }
+  }, [send]);
+
+  const subscribe = useCallback((channel: string, params: any = {}) => {
+    send({
+      type: 'subscribe',
+      data: { channel, ...params },
+      timestamp: new Date().toISOString()
+    });
+  }, [send]);
+
+  const unsubscribe = useCallback((channel: string) => {
+    send({
+      type: 'unsubscribe',
+      data: { channel },
+      timestamp: new Date().toISOString()
+    });
+  }, [send]);
+
+  // Gestion du ping automatique
+  useEffect(() => {
+    if (!isConnected) return;
+
+    const pingInterval = setInterval(() => {
+      send({
+        type: 'ping',
+        data: { timestamp: Date.now() },
+        timestamp: new Date().toISOString()
+      });
+    }, 30000); // Ping toutes les 30 secondes
+
+    return () => clearInterval(pingInterval);
+  }, [isConnected, send]);
+
+  // Connexion initiale
+  useEffect(() => {
+    if (autoConnect) {
+      connect();
+    }
+
+    return () => {
+      disconnect();
+    };
+  }, [autoConnect, connect, disconnect]);
+
+  // Reconnexion automatique
+  useEffect(() => {
+    if (reconnectAttempts > 0 && reconnectAttempts <= maxReconnectAttempts) {
+      console.log(`Reconnection attempt ${reconnectAttempts}/${maxReconnectAttempts}`);
+    }
+  }, [reconnectAttempts, maxReconnectAttempts]);
+
+  return {
+    isConnected,
+    lastMessage,
+    send,
+    subscribe,
+    unsubscribe,
+    connect,
+    disconnect,
+    reconnectAttempts
+  };
+};
+
+// Hook pour les notifications en temps réel
+export const useRealTimeNotifications = () => {
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const { isConnected, lastMessage, subscribe, unsubscribe } = useWebSocket({
+    url: `${process.env.REACT_APP_WS_URL}/notifications`,
+    onMessage: (message) => {
+      if (message.type === 'notification') {
+        setNotifications(prev => [message.data, ...prev.slice(0, 49)]);
+        setUnreadCount(prev => prev + 1);
+      }
+    }
+  });
+
+  useEffect(() => {
+    if (isConnected) {
+      subscribe('notifications');
+    }
+
+    return () => {
+      if (isConnected) {
+        unsubscribe('notifications');
+      }
+    };
+  }, [isConnected, subscribe, unsubscribe]);
+
+  const markAsRead = useCallback((notificationId: string) => {
+    setNotifications(prev =>
+      prev.map(notif =>
+        notif.id === notificationId ? { ...notif, read: true } : notif
+      )
+    );
+    setUnreadCount(prev => Math.max(0, prev - 1));
+  }, []);
+
+  const markAllAsRead = useCallback(() => {
+    setNotifications(prev =>
+      prev.map(notif => ({ ...notif, read: true }))
+    );
+    setUnreadCount(0);
+  }, []);
+
+  return {
+    notifications,
+    unreadCount,
+    markAsRead,
+    markAllAsRead,
+    isConnected
+  };
+};
+
+// Hook pour les mises à jour de trading en temps réel
+export const useRealTimeTrading = (robotId?: string, symbol?: string) => {
+  const [trades, setTrades] = useState<any[]>([]);
+  const [positions, setPositions] = useState<any[]>([]);
+  const [marketData, setMarketData] = useState<any>({});
+
+  const { isConnected, lastMessage, subscribe, unsubscribe } = useWebSocket({
+    url: `${process.env.REACT_APP_WS_URL}/trading`,
+    onMessage: (message) => {
+      switch (message.type) {
+        case 'trade_executed':
+          setTrades(prev => [message.data, ...prev.slice(0, 99)]);
+          break;
+        
+        case 'positions_update':
+          setPositions(message.data);
+          break;
+        
+        case 'market_data':
+          setMarketData(prev => ({
+            ...prev,
+            [message.data.symbol]: message.data
+          }));
+          break;
+      }
+    }
+  });
+
+  useEffect(() => {
+    if (isConnected) {
+      const channels = ['trading'];
+      
+      if (robotId) {
+        channels.push(`robot:${robotId}`);
+        subscribe(`robot:${robotId}`);
+      }
+      
+      if (symbol) {
+        channels.push(`market:${symbol}`);
+        subscribe(`market:${symbol}`);
+      }
+      
+      subscribe('trading');
+    }
+
+    return () => {
+      if (isConnected) {
+        unsubscribe('trading');
+        
+        if (robotId) {
+          unsubscribe(`robot:${robotId}`);
+        }
+        
+        if (symbol) {
+          unsubscribe(`market:${symbol}`);
+        }
+      }
+    };
+  }, [isConnected, robotId, symbol, subscribe, unsubscribe]);
+
+  const executeTrade = useCallback((tradeData: any) => {
+    // Implémenter l'exécution de trade via WebSocket
+    // Cette fonction serait utilisée avec le hook send
+  }, []);
+
+  return {
+    trades,
+    positions,
+    marketData,
+    isConnected,
+    executeTrade
+  };
+};
+9.2 Composant MT5 Widget Embed
+typescript
+// MT5Widget.tsx - Widget d'intégration MT5
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Spin, Alert, Button, Modal, Tabs, message } from 'antd';
+import { 
+  FullscreenOutlined, 
+  ReloadOutlined, 
+  SettingOutlined,
+  LineChartOutlined,
+  HistoryOutlined,
+  AccountBookOutlined
+} from '@ant-design/icons';
+
+const { TabPane } = Tabs;
+
+interface MT5WidgetProps {
+  robotId?: string;
+  accountId?: string;
+  height?: number;
+  readOnly?: boolean;
+  showControls?: boolean;
+  onConnected?: () => void;
+  onDisconnected?: () => void;
+  onTradeExecuted?: (trade: any) => void;
+}
+
+const MT5Widget: React.FC<MT5WidgetProps> = ({
+  robotId,
+  accountId,
+  height = 600,
+  readOnly = false,
+  showControls = true,
+  onConnected,
+  onDisconnected,
+  onTradeExecuted
+}) => {
+  const [isLoading, setIsLoading] = useState(true);
+  const [isConnected, setIsConnected] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [activeTab, setActiveTab] = useState('chart');
+  
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const widgetUrl = `${process.env.REACT_APP_MT5_WIDGET_URL}/embed`;
+
+  // Initialiser le widget
+  const initializeWidget = useCallback(async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      // Récupérer le token d'authentification
+      const token = localStorage.getItem('auth_token');
+      if (!token) {
+        throw new Error('Authentication required');
+      }
+
+      // Construire l'URL du widget avec les paramètres
+      const params = new URLSearchParams({
+        token,
+        theme: 'dark',
+        locale: 'en',
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        ...(robotId && { robotId }),
+        ...(accountId && { accountId }),
+        readOnly: readOnly.toString()
+      });
+
+      const widgetSrc = `${widgetUrl}?${params.toString()}`;
+
+      // Charger le widget
+      if (iframeRef.current) {
+        iframeRef.current.src = widgetSrc;
+      }
+
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to initialize MT5 widget');
+      setIsLoading(false);
+    }
+  }, [robotId, accountId, readOnly, widgetUrl]);
+
+  // Gérer les messages du iframe
+  const handleMessage = useCallback((event: MessageEvent) => {
+    // Vérifier l'origine du message
+    if (!event.origin.includes(process.env.REACT_APP_MT5_WIDGET_DOMAIN!)) {
+      return;
+    }
+
+    try {
+      const data = event.data;
+      
+      switch (data.type) {
+        case 'widget_loaded':
+          setIsLoading(false);
+          break;
+        
+        case 'connected':
+          setIsConnected(true);
+          if (onConnected) onConnected();
+          break;
+        
+        case 'disconnected':
+          setIsConnected(false);
+          if (onDisconnected) onDisconnected();
+          break;
+        
+        case 'trade_executed':
+          if (onTradeExecuted) {
+            onTradeExecuted(data.trade);
+          }
+          message.success(`Trade executed: ${data.trade.symbol} ${data.trade.type}`);
+          break;
+        
+        case 'error':
+          setError(data.message);
+          message.error(`MT5 Error: ${data.message}`);
+          break;
+        
+        case 'account_info':
+          // Mettre à jour les informations du compte
+          break;
+        
+        case 'positions_update':
+          // Mettre à jour les positions
+          break;
+      }
+    } catch (err) {
+      console.error('Error processing widget message:', err);
+    }
+  }, [onConnected, onDisconnected, onTradeExecuted]);
+
+  // Configurer l'écouteur de messages
+  useEffect(() => {
+    window.addEventListener('message', handleMessage);
+    return () => window.removeEventListener('message', handleMessage);
+  }, [handleMessage]);
+
+  // Initialiser au chargement
+  useEffect(() => {
+    initializeWidget();
+    
+    // Nettoyage
+    return () => {
+      setIsConnected(false);
+    };
+  }, [initializeWidget]);
+
+  // Recharger le widget
+  const handleReload = () => {
+    initializeWidget();
+  };
+
+  // Ouvrir en plein écran
+  const handleFullscreen = () => {
+    if (fullscreen) {
+      document.exitFullscreen();
+    } else {
+      const elem = iframeRef.current?.parentElement;
+      if (elem?.requestFullscreen) {
+        elem.requestFullscreen();
+      }
+    }
+    setFullscreen(!fullscreen);
+  };
+
+  // Gérer les changements d'onglets
+  const handleTabChange = (key: string) => {
+    setActiveTab(key);
+    
+    // Envoyer un message au widget pour changer la vue
+    if (iframeRef.current?.contentWindow) {
+      iframeRef.current.contentWindow.postMessage({
+        type: 'change_view',
+        view: key
+      }, '*');
+    }
+  };
+
+  // Exécuter une action sur le widget
+  const executeWidgetAction = (action: string, data?: any) => {
+    if (iframeRef.current?.contentWindow) {
+      iframeRef.current.contentWindow.postMessage({
+        type: 'execute_action',
+        action,
+        data
+      }, '*');
+    }
+  };
+
+  // Actions rapides
+  const quickActions = [
+    {
+      label: 'Buy Market',
+      action: 'buy_market',
+      color: 'green',
+      icon: '📈'
+    },
+    {
+      label: 'Sell Market',
+      action: 'sell_market',
+      color: 'red',
+      icon: '📉'
+    },
+    {
+      label: 'Close All',
+      action: 'close_all',
+      color: 'orange',
+      icon: '🔒'
+    },
+    {
+      label: 'Modify SL/TP',
+      action: 'modify_sltp',
+      color: 'blue',
+      icon: '⚙️'
+    }
+  ];
+
+  return (
+    <div className="mt5-widget-container">
+      {/* En-tête du widget */}
+      {showControls && (
+        <div className="widget-header">
+          <div className="widget-title">
+            <h3>MT5 Trading Terminal</h3>
+            <div className="connection-status">
+              <span className={`status-dot ${isConnected ? 'connected' : 'disconnected'}`} />
+              <span>{isConnected ? 'Connected' : 'Disconnected'}</span>
+            </div>
+          </div>
+
+          <div className="widget-controls">
+            {quickActions.map((action) => (
+              <Button
+                key={action.action}
+                type="primary"
+                size="small"
+                danger={action.color === 'red'}
+                onClick={() => executeWidgetAction(action.action)}
+                disabled={!isConnected || readOnly}
+              >
+                {action.icon} {action.label}
+              </Button>
+            ))}
+            
+            <Button
+              icon={<ReloadOutlined />}
+              size="small"
+              onClick={handleReload}
+              loading={isLoading}
+            />
+            
+            <Button
+              icon={<FullscreenOutlined />}
+              size="small"
+              onClick={handleFullscreen}
+            />
+            
+            <Button
+              icon={<SettingOutlined />}
+              size="small"
+              onClick={() => executeWidgetAction('open_settings')}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Onglets */}
+      {showControls && (
+        <Tabs 
+          activeKey={activeTab} 
+          onChange={handleTabChange}
+          className="widget-tabs"
+        >
+          <TabPane tab={<span><LineChartOutlined /> Chart</span>} key="chart" />
+          <TabPane tab={<span><AccountBookOutlined /> Trade</span>} key="trade" />
+          <TabPane tab={<span><HistoryOutlined /> History</span>} key="history" />
+          <TabPane tab="Account" key="account" />
+          <TabPane tab="News" key="news" />
+        </Tabs>
+      )}
+
+      {/* Zone de chargement/erreur */}
+      {isLoading && (
+        <div className="widget-loading">
+          <Spin size="large" tip="Connecting to MT5..." />
+        </div>
+      )}
+
+      {error && !isLoading && (
+        <Alert
+          message="MT5 Connection Error"
+          description={error}
+          type="error"
+          showIcon
+          action={
+            <Button size="small" type="primary" onClick={initializeWidget}>
+              Retry
+            </Button>
+          }
+        />
+      )}
+
+      {/* Widget MT5 */}
+      {!error && (
+        <div 
+          className="widget-frame-container"
+          style={{ height: fullscreen ? '100vh' : height }}
+        >
+          <iframe
+            ref={iframeRef}
+            title="MT5 Trading Terminal"
+            className="mt5-widget-frame"
+            allow="fullscreen"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
+          />
+        </div>
+      )}
+
+      {/* Informations en bas */}
+      {showControls && isConnected && (
+        <div className="widget-footer">
+          <div className="footer-info">
+            <span className="info-item">
+              <strong>Spread:</strong> 1.2 pips
+            </span>
+            <span className="info-item">
+              <strong>Leverage:</strong> 1:100
+            </span>
+            <span className="info-item">
+              <strong>Balance:</strong> $12,450.75
+            </span>
+            <span className="info-item">
+              <strong>Equity:</strong> $13,200.50
+            </span>
+            <span className="info-item">
+              <strong>Margin:</strong> $1,245.08
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Styles */}
+      <style jsx>{`
+        .mt5-widget-container {
+          border: 1px solid #303030;
+          border-radius: 8px;
+          overflow: hidden;
+          background: #1a1a1a;
+          color: #ffffff;
+        }
+        
+        .widget-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          padding: 12px 16px;
+          background: #141414;
+          border-bottom: 1px solid #303030;
+        }
+        
+        .widget-title {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+        }
+        
+        .widget-title h3 {
+          margin: 0;
+          font-size: 16px;
+          font-weight: 600;
+        }
+        
+        .connection-status {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 12px;
+          color: #999;
+        }
+        
+        .status-dot {
+          width: 8px;
+          height: 8px;
+          border-radius: 50%;
+        }
+        
+        .status-dot.connected {
+          background: #52c41a;
+          box-shadow: 0 0 8px rgba(82, 196, 26, 0.5);
+        }
+        
+        .status-dot.disconnected {
+          background: #ff4d4f;
+        }
+        
+        .widget-controls {
+          display: flex;
+          gap: 8px;
+          align-items: center;
+        }
+        
+        .widget-tabs {
+          background: #1a1a1a;
+          padding: 0 16px;
+        }
+        
+        .widget-tabs :global(.ant-tabs-nav) {
+          margin: 0;
+        }
+        
+        .widget-tabs :global(.ant-tabs-tab) {
+          color: #999;
+          padding: 8px 0;
+          margin-right: 24px;
+        }
+        
+        .widget-tabs :global(.ant-tabs-tab-active) {
+          color: #1890ff;
+        }
+        
+        .widget-tabs :global(.ant-tabs-ink-bar) {
+          background: #1890ff;
+        }
+        
+        .widget-loading {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          height: 400px;
+          background: #1a1a1a;
+        }
+        
+        .widget-frame-container {
+          width: 100%;
+          background: #000;
+        }
+        
+        .mt5-widget-frame {
+          width: 100%;
+          height: 100%;
+          border: none;
+          display: block;
+        }
+        
+        .widget-footer {
+          padding: 8px 16px;
+          background: #141414;
+          border-top: 1px solid #303030;
+        }
+        
+        .footer-info {
+          display: flex;
+          gap: 24px;
+          flex-wrap: wrap;
+        }
+        
+        .info-item {
+          font-size: 12px;
+          color: #999;
+        }
+        
+        .info-item strong {
+          color: #ccc;
+          margin-right: 4px;
+        }
+        
+        @media (max-width: 768px) {
+          .widget-header {
+            flex-direction: column;
+            gap: 12px;
+            align-items: stretch;
+          }
+          
+          .widget-controls {
+            justify-content: center;
+            flex-wrap: wrap;
+          }
+          
+          .footer-info {
+            justify-content: center;
+          }
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default MT5Widget;
+9.3 Composant Signal Generator avec RSI
+typescript
+// SignalGenerator.tsx - Génération de signaux RSI
+import React, { useState, useEffect, useCallback } from 'react';
+import { 
+  Card, 
+  Row, 
+  Col, 
+  Button, 
+  Statistic, 
+  Progress, 
+  Tag, 
+  Alert, 
+  Slider,
+  Switch,
+  Select,
+  InputNumber,
+  Space,
+  Table,
+  Tabs,
+  Modal,
+  message
+} from 'antd';
+import {
+  ThunderboltOutlined,
+  LineChartOutlined,
+  HistoryOutlined,
+  SettingOutlined,
+  PlayCircleOutlined,
+  PauseCircleOutlined,
+  NotificationOutlined,
+  DownloadOutlined
+} from '@ant-design/icons';
+import { useWebSocket } from '../../hooks/useWebSocket';
+import { signalService } from '../../services/signalService';
+
+const { TabPane } = Tabs;
+const { Option } = Select;
+
+interface Signal {
+  id: string;
+  symbol: string;

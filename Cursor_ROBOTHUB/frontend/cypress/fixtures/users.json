@@ -1,0 +1,29 @@
+{
+  "regularUser": {
+    "id": "user-123",
+    "email": "user@example.com",
+    "firstName": "Test",
+    "lastName": "User",
+    "role": "user",
+    "status": "active"
+  },
+  "adminUser": {
+    "id": "admin-123",
+    "email": "admin@robottraderhub.com",
+    "firstName": "Admin",
+    "lastName": "User",
+    "role": "admin",
+    "status": "active"
+  },
+  "credentials": {
+    "user": {
+      "email": "user@example.com",
+      "password": "Password123!"
+    },
+    "admin": {
+      "email": "admin@robottraderhub.com",
+      "password": "AdminPass123!"
+    }
+  }
+}
+

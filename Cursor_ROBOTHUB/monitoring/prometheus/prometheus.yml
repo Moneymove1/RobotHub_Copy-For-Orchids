@@ -1,0 +1,130 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: 'robottraderhub-production'
+    environment: 'production'
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
+rule_files:
+  - /etc/prometheus/alert_rules.yml
+
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # API Gateway (Node.js)
+  - job_name: 'api-gateway'
+    static_configs:
+      - targets: ['api-gateway:3000']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # Auth Service (Python)
+  - job_name: 'auth-service'
+    static_configs:
+      - targets: ['auth-service:3001']
+    metrics_path: /metrics
+    scrape_interval: 15s
+
+  # User Service (Python)
+  - job_name: 'user-service'
+    static_configs:
+      - targets: ['user-service:3002']
+    metrics_path: /metrics
+    scrape_interval: 15s
+
+  # Trading Service (Python)
+  - job_name: 'trading-service'
+    static_configs:
+      - targets: ['trading-service:3003']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # Robot Execution Service (Python)
+  - job_name: 'robot-execution-service'
+    static_configs:
+      - targets: ['robot-execution-service:3004']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # Signal Service (Python)
+  - job_name: 'signal-service'
+    static_configs:
+      - targets: ['signal-service:3005']
+    metrics_path: /metrics
+    scrape_interval: 15s
+
+  # Payment Service (Python)
+  - job_name: 'payment-service'
+    static_configs:
+      - targets: ['payment-service:3006']
+    metrics_path: /metrics
+    scrape_interval: 15s
+
+  # MT5 Bridge Service (Python)
+  - job_name: 'mt5-bridge-service'
+    static_configs:
+      - targets: ['mt5-bridge-service:3007']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # Notification Service (Python)
+  - job_name: 'notification-service'
+    static_configs:
+      - targets: ['notification-service:3008']
+    metrics_path: /metrics
+    scrape_interval: 15s
+
+  # Analytics Service (Python)
+  - job_name: 'analytics-service'
+    static_configs:
+      - targets: ['analytics-service:3009']
+    metrics_path: /metrics
+    scrape_interval: 30s
+
+  # Compliance Service (Python)
+  - job_name: 'compliance-service'
+    static_configs:
+      - targets: ['compliance-service:3010']
+    metrics_path: /metrics
+    scrape_interval: 30s
+
+  # WebSocket Service (Python)
+  - job_name: 'websocket-service'
+    static_configs:
+      - targets: ['websocket-service:8765']
+    metrics_path: /metrics
+    scrape_interval: 10s
+
+  # PostgreSQL Exporter
+  - job_name: 'postgres'
+    static_configs:
+      - targets: ['postgres-exporter:9187']
+    scrape_interval: 15s
+
+  # Redis Exporter
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis-exporter:9121']
+    scrape_interval: 15s
+
+  # Node Exporter (host metrics)
+  - job_name: 'node'
+    static_configs:
+      - targets: ['node-exporter:9100']
+    scrape_interval: 15s
+
+  # Nginx Exporter
+  - job_name: 'nginx'
+    static_configs:
+      - targets: ['nginx-exporter:9113']
+    scrape_interval: 15s
+
