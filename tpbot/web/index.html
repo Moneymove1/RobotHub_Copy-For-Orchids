@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TraderPro</title>
+<meta name="description" content="Plateforme de trading automatisé sur l'or : analyse, exécution MT5, gestion du risque et recherche de stratégies.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e2b24a'/%3E%3Cpath d='M12 11h8l4 10H8z' fill='%23181103'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;450;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/assets/app.css">
+<script>
+  (function () { try { var t = localStorage.getItem('tp-theme') || 'auto'; if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; document.documentElement.dataset.theme = t; } catch (e) {} })();
+  window.TP_TOKEN = '__TOKEN__';
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Aller au contenu</a>
+<div class="shell">
+  <nav class="rail" id="rail" aria-label="Sections">
+    <div class="brand"><i aria-hidden="true"></i><div><b>TraderPro</b><small>Or · XAUUSD</small></div></div>
+    <h3>Pilotage</h3>
+    <a href="#cockpit" data-v="cockpit"><svg viewBox="0 0 24 24"><path d="M4 13a8 8 0 0116 0M12 13l4-5M3 18h18"/></svg>Cockpit</a>
+    <a href="#terminal" data-v="terminal"><svg viewBox="0 0 24 24"><path d="M7 4v4m0 8v4M17 3v6m0 7v5"/><rect x="5" y="8" width="4" height="8" rx="1"/><rect x="15" y="9" width="4" height="7" rx="1"/></svg>Terminal</a>
+    <h3>Trading</h3>
+    <a href="#positions" data-v="positions"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h10M4 17h13"/></svg>Positions<em id="navPos">0</em></a>
+    <a href="#journal" data-v="journal"><svg viewBox="0 0 24 24"><path d="M6 4h10l3 3v13H6zM9 10h7M9 14h7M9 18h4"/></svg>Journal de trades<em id="navTr">0</em></a>
+    <a href="#performance" data-v="performance"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-7"/></svg>Performance</a>
+    <h3>Méthode</h3>
+    <a href="#strategies" data-v="strategies"><svg viewBox="0 0 24 24"><path d="M5 5h6v6H5zM13 13h6v6h-6zM11 8h5v5M8 11v5h5"/></svg>Stratégies</a>
+    <a href="#lab" data-v="lab"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 002 3h10a2 2 0 002-3l-5-9V3M8 15h8"/></svg>Laboratoire</a>
+    <a href="#market" data-v="market"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17"/></svg>Marché</a>
+    <a href="#calendar" data-v="calendar"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/></svg>Annonces<em id="navNews" hidden></em></a>
+    <h3>Risque</h3>
+    <a href="#risk" data-v="risk"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Garde-fous</a>
+    <h3>Système</h3>
+    <a href="#connection" data-v="connection"><svg viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M7 7h10v5a5 5 0 01-10 0zM12 17v4"/></svg>Connexion MT5</a>
+    <a href="#logs" data-v="logs"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 10h14M5 14h9M5 18h6"/></svg>Événements</a>
+    <a href="#settings" data-v="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10m4 0h2M4 17h2m4 0h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Réglages</a>
+    <div class="foot" id="railFoot">Hors ligne</div>
+  </nav>
+
+  <div>
+    <header class="top">
+      <h1><span id="title">Cockpit</span><small id="subtitle"></small></h1>
+      <div class="tick" id="ticker" hidden><span id="tkSym"></span><b id="tkBid"></b><b id="tkAsk"></b><span id="tkSpr"></span></div>
+      <span class="chip" id="chipNews" hidden><i></i><span></span></span>
+      <span class="chip" id="chipConn"><i></i><span>Non connecté</span></span>
+      <div class="seg acc" id="modeSeg" role="group" aria-label="Mode de trading"><button data-mode="observation">Observation</button><button data-mode="auto">Automatique</button></div>
+      <button class="btn danger" id="btnKill">Arrêt d'urgence</button>
+      <button class="icon-btn" id="btnTheme" aria-label="Changer de thème"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 7 7 0 010-18z"/></svg></button>
+    </header>
+    <main id="main">
+      <div class="banner" id="banner" hidden></div>
+      <section class="view" id="v-cockpit"></section>
+      <section class="view" id="v-terminal"></section>
+      <section class="view" id="v-positions"></section>
+      <section class="view" id="v-journal"></section>
+      <section class="view" id="v-performance"></section>
+      <section class="view" id="v-strategies"></section>
+      <section class="view" id="v-lab"></section>
+      <section class="view" id="v-market"></section>
+      <section class="view" id="v-calendar"></section>
+      <section class="view" id="v-risk"></section>
+      <section class="view" id="v-connection"></section>
+      <section class="view" id="v-logs"></section>
+      <section class="view" id="v-settings"></section>
+    </main>
+  </div>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+<script src="/assets/vendor/lightweight-charts.standalone.production.js"></script>
+<script src="/assets/app.js"></script>
+</body>
+</html>

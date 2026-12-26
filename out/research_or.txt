@@ -1,0 +1,10 @@
+--- Or (PAXG) 15 min 2021-2026, avec frais : 1131 trades | gain moyen -0.353 R (IC 95 % -0.406 à -0.297) | réussite 36.0 % | facteur de profit 0.38 | net -96.6 % | recul max 96.8 % | Sharpe -4.10 | long 519
+    par année (trades, R moyen): {2021: (930, -0.42), 2022: (201, -0.042)}
+    long: 519 trades, R moyen -0.370
+    short: 612 trades, R moyen -0.337
+    hasard (60 tirages, ~1179 trades): R moyen médian -0.171 ; la stratégie bat 0 % des tirages
+--- Or (PAXG) 15 min 2021-2026, sans aucun frais : 1450 trades | gain moyen -0.277 R (IC 95 % -0.326 à -0.228) | réussite 37.9 % | facteur de profit 0.43 | net -96.6 % | recul max 96.8 % | Sharpe -3.81 | long 672
+    par année (trades, R moyen): {2021: (1124, -0.353), 2022: (326, -0.017)}
+    long: 672 trades, R moyen -0.322
+    short: 778 trades, R moyen -0.239
+    acheter et garder: 86.7 %

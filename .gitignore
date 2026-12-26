@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+etat/
+data/duka/
+data/XAUUSD_1m.csv
+data/BTCUSDT_15m.csv
+data/PAXGUSDT_15m.csv
+out/*_trades.npz
+out/*/equity.csv
+out/*/trades.csv
+*.log

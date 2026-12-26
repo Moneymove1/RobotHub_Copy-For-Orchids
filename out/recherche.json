@@ -1,0 +1,52 @@
+[
+ {
+  "marche": "XAUUSD 15 min, 2017-2026",
+  "frais": "aucun",
+  "trades": 11475,
+  "avg_r": 0.017,
+  "lo": -0.002,
+  "hi": 0.036,
+  "pf": 1.01,
+  "lecture": "Aucun avantage : le signal ne prédit rien"
+ },
+ {
+  "marche": "XAUUSD 15 min, 2017-2022",
+  "frais": "CFD (écart, glissement, swap)",
+  "trades": 6645,
+  "avg_r": -0.15893487374921664,
+  "lo": -0.18509425730541298,
+  "hi": -0.1324222924840177,
+  "pf": 0.715482684819452,
+  "lecture": "Perd : les frais pèsent trop en 15 minutes"
+ },
+ {
+  "marche": "XAUUSD 15 min, 2023-2026",
+  "frais": "CFD (écart, glissement, swap)",
+  "trades": 4400,
+  "avg_r": -0.07269747015358007,
+  "lo": -0.10377884344426928,
+  "hi": -0.03971099105360075,
+  "pf": 0.8562900189415634,
+  "lecture": "Perd"
+ },
+ {
+  "marche": "Bitcoin 15 min, 2021-2026",
+  "frais": "aucun",
+  "trades": 9864,
+  "avg_r": -0.003,
+  "lo": -0.024,
+  "hi": 0.018,
+  "pf": 0.98,
+  "lecture": "Aucun avantage"
+ },
+ {
+  "marche": "Bitcoin 15 min, 2021-2026",
+  "frais": "Binance (0,10 % par ordre)",
+  "trades": 3256,
+  "avg_r": -0.389,
+  "lo": -0.426,
+  "hi": -0.352,
+  "pf": 0.65,
+  "lecture": "Perd fortement"
+ }
+]

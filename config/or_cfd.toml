@@ -1,0 +1,13 @@
+# Or négocié en CFD (type XAUUSD). Écart d'environ 0,30 $ à 3 600 $, pas de commission, swap d'exemple.
+# Les valeurs de swap sont des exemples à remplacer par celles du courtier.
+[marche]
+spread_bps = 1.0
+slippage_bps = 0.3
+swap_long = -0.30
+swap_short = 0.10
+size_step = 1.0
+min_size = 1.0
+periods_per_year = 365
+[risque]
+start_equity = 10000.0
+risk_pct = 1.0

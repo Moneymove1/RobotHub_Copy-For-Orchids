@@ -1,0 +1,9 @@
+# Réglages de la connexion en direct.
+symbol = "XAUUSD.s"       # nom du symbole chez le courtier
+tf_min = 15
+max_spread = 0.60         # écart maximal toléré à l'entrée, en dollars
+friday_stop_hour = 19     # plus d'entrée le vendredi après cette heure (heure du serveur)
+
+# Compte réel : verrouillé par défaut. Ne passer à true qu'après avoir rempli les critères
+# du Laboratoire sur le vrai XAUUSD, puis au moins 8 semaines de résultats cohérents en compte démo.
+live_unlocked = false

@@ -1,0 +1,982 @@
+{
+  "DÉVELOPPEMENT": {
+    "metrics": {
+      "trades": 84,
+      "killed_at": "2021-01-30 05:30:00+00:00",
+      "net_pct": -9.77061989300968,
+      "max_dd_pct": 15.218168667492716,
+      "sharpe": -0.567874500810103,
+      "years": 3.5482546201232035,
+      "trades_per_week": 0.4537037037037037,
+      "win_rate": 51.19047619047619,
+      "avg_r": -0.11670347629195664,
+      "profit_factor": 0.7848768750413782,
+      "avg_win": 82.90258990074108,
+      "avg_loss": -110.77739890323973,
+      "avg_bars": 7.869047619047619,
+      "max_losing_streak": 4,
+      "avg_r_ci95": [
+        -0.3461887121464626,
+        0.10496532138987665
+      ],
+      "p_avg_r_le_0": 0.85325,
+      "long_trades": 31,
+      "by_reason": {
+        "cible1+cible2": {
+          "count": 22,
+          "sum": 2882.23
+        },
+        "cible1+seuil": {
+          "count": 21,
+          "sum": 682.58
+        },
+        "coupe-circuit": {
+          "count": 1,
+          "sum": -54.02
+        },
+        "stop": {
+          "count": 40,
+          "sum": -4487.86
+        }
+      }
+    },
+    "baseline": {
+      "runs": 200,
+      "avg_trades": 44.785,
+      "net_pct_median": -13.77124669716357,
+      "net_pct_p5": -15.429771968503657,
+      "net_pct_p95": -9.759401954252935,
+      "avg_r_median": -0.3139858641441312,
+      "avg_r_p95": -0.19655829296793442
+    },
+    "robustness": [
+      {
+        "seuil": 60,
+        "stop_atr": 1.0,
+        "cible2_r": 1.5,
+        "trades": 70,
+        "net_pct": -13.9,
+        "avg_r": -0.208,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.0,
+        "cible2_r": 2.0,
+        "trades": 37,
+        "net_pct": -14.2,
+        "avg_r": -0.407,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.0,
+        "cible2_r": 3.0,
+        "trades": 24,
+        "net_pct": -14.3,
+        "avg_r": -0.636,
+        "max_dd_pct": 15.3
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.5,
+        "cible2_r": 1.5,
+        "trades": 141,
+        "net_pct": -14.5,
+        "avg_r": -0.105,
+        "max_dd_pct": 15.3
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.5,
+        "cible2_r": 2.0,
+        "trades": 121,
+        "net_pct": -14.3,
+        "avg_r": -0.122,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.5,
+        "cible2_r": 3.0,
+        "trades": 156,
+        "net_pct": -14.4,
+        "avg_r": -0.093,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 2.0,
+        "cible2_r": 1.5,
+        "trades": 190,
+        "net_pct": -7.6,
+        "avg_r": -0.036,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 2.0,
+        "cible2_r": 2.0,
+        "trades": 197,
+        "net_pct": -1.2,
+        "avg_r": -0.001,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 2.0,
+        "cible2_r": 3.0,
+        "trades": 148,
+        "net_pct": -8.3,
+        "avg_r": -0.052,
+        "max_dd_pct": 15.4
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.0,
+        "cible2_r": 1.5,
+        "trades": 101,
+        "net_pct": -13.2,
+        "avg_r": -0.136,
+        "max_dd_pct": 15.0
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.0,
+        "cible2_r": 2.0,
+        "trades": 70,
+        "net_pct": -14.1,
+        "avg_r": -0.211,
+        "max_dd_pct": 15.3
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.0,
+        "cible2_r": 3.0,
+        "trades": 48,
+        "net_pct": -14.2,
+        "avg_r": -0.313,
+        "max_dd_pct": 15.6
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.5,
+        "cible2_r": 1.5,
+        "trades": 96,
+        "net_pct": -9.4,
+        "avg_r": -0.097,
+        "max_dd_pct": 15.6
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.5,
+        "cible2_r": 2.0,
+        "trades": 84,
+        "net_pct": -9.8,
+        "avg_r": -0.117,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.5,
+        "cible2_r": 3.0,
+        "trades": 75,
+        "net_pct": -6.6,
+        "avg_r": -0.084,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 2.0,
+        "cible2_r": 1.5,
+        "trades": 77,
+        "net_pct": -9.8,
+        "avg_r": -0.128,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 2.0,
+        "cible2_r": 2.0,
+        "trades": 85,
+        "net_pct": -8.5,
+        "avg_r": -0.099,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 2.0,
+        "cible2_r": 3.0,
+        "trades": 66,
+        "net_pct": -10.5,
+        "avg_r": -0.161,
+        "max_dd_pct": 15.0
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.0,
+        "cible2_r": 1.5,
+        "trades": 97,
+        "net_pct": -13.9,
+        "avg_r": -0.149,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.0,
+        "cible2_r": 2.0,
+        "trades": 85,
+        "net_pct": -10.7,
+        "avg_r": -0.127,
+        "max_dd_pct": 15.0
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.0,
+        "cible2_r": 3.0,
+        "trades": 79,
+        "net_pct": -11.1,
+        "avg_r": -0.144,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.5,
+        "cible2_r": 1.5,
+        "trades": 96,
+        "net_pct": -13.0,
+        "avg_r": -0.139,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.5,
+        "cible2_r": 2.0,
+        "trades": 90,
+        "net_pct": -11.9,
+        "avg_r": -0.135,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.5,
+        "cible2_r": 3.0,
+        "trades": 93,
+        "net_pct": -8.2,
+        "avg_r": -0.086,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 2.0,
+        "cible2_r": 1.5,
+        "trades": 155,
+        "net_pct": -9.1,
+        "avg_r": -0.056,
+        "max_dd_pct": 15.0
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 2.0,
+        "cible2_r": 2.0,
+        "trades": 130,
+        "net_pct": -7.2,
+        "avg_r": -0.052,
+        "max_dd_pct": 15.0
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 2.0,
+        "cible2_r": 3.0,
+        "trades": 118,
+        "net_pct": -10.4,
+        "avg_r": -0.087,
+        "max_dd_pct": 15.6
+      }
+    ],
+    "gate": [
+      {
+        "critere": "Nombre de trades suffisant",
+        "ok": false,
+        "detail": "84 (minimum 200)"
+      },
+      {
+        "critere": "Facteur de profit",
+        "ok": false,
+        "detail": "0.78 (minimum 1.3)"
+      },
+      {
+        "critere": "Recul maximal",
+        "ok": false,
+        "detail": "15.2 % (maximum 15.0 %)"
+      },
+      {
+        "critere": "Gain moyen positif, hors hasard d'échantillon",
+        "ok": false,
+        "detail": "probabilité que le gain moyen réel soit nul ou négatif : 85 %"
+      },
+      {
+        "critere": "Meilleur que des entrées au hasard",
+        "ok": true,
+        "detail": "bat 100 % des tirages au hasard (minimum 95 %)"
+      },
+      {
+        "critere": "Robuste aux réglages",
+        "ok": false,
+        "detail": "0 % des 27 réglages voisins sont gagnants (minimum 70 %)"
+      }
+    ]
+  },
+  "VALIDATION (jamais vue pendant les réglages)": {
+    "metrics": {
+      "trades": 39,
+      "killed_at": "2024-08-07 11:30:00+00:00",
+      "net_pct": -12.7894371673683,
+      "max_dd_pct": 15.112316374039342,
+      "sharpe": -1.0345120301567048,
+      "years": 2.3627652292950034,
+      "trades_per_week": 0.3163383545770568,
+      "win_rate": 46.15384615384615,
+      "avg_r": -0.34516831777495777,
+      "profit_factor": 0.45863954800264584,
+      "avg_win": 60.195482818726,
+      "avg_loss": -112.49820987970911,
+      "avg_bars": 6.846153846153846,
+      "max_losing_streak": 4,
+      "avg_r_ci95": [
+        -0.6681001477058669,
+        -0.026842340758188345
+      ],
+      "p_avg_r_le_0": 0.98225,
+      "long_trades": 7,
+      "by_reason": {
+        "cible1+cible2": {
+          "count": 9,
+          "sum": 948.45
+        },
+        "cible1+seuil": {
+          "count": 12,
+          "sum": 119.67
+        },
+        "stop": {
+          "count": 18,
+          "sum": -2347.06
+        }
+      }
+    },
+    "baseline": {
+      "runs": 200,
+      "avg_trades": 26.695,
+      "net_pct_median": -14.809798759856857,
+      "net_pct_p5": -15.603638084830337,
+      "net_pct_p95": -12.503576174836345,
+      "avg_r_median": -0.6453340617796892,
+      "avg_r_p95": -0.37821488765894967
+    },
+    "robustness": [
+      {
+        "seuil": 60,
+        "stop_atr": 1.0,
+        "cible2_r": 1.5,
+        "trades": 27,
+        "net_pct": -15.1,
+        "avg_r": -0.599,
+        "max_dd_pct": 15.4
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.0,
+        "cible2_r": 2.0,
+        "trades": 23,
+        "net_pct": -14.6,
+        "avg_r": -0.68,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.0,
+        "cible2_r": 3.0,
+        "trades": 27,
+        "net_pct": -13.6,
+        "avg_r": -0.534,
+        "max_dd_pct": 15.4
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.5,
+        "cible2_r": 1.5,
+        "trades": 45,
+        "net_pct": -13.3,
+        "avg_r": -0.313,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.5,
+        "cible2_r": 2.0,
+        "trades": 54,
+        "net_pct": -11.5,
+        "avg_r": -0.22,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.5,
+        "cible2_r": 3.0,
+        "trades": 39,
+        "net_pct": -10.1,
+        "avg_r": -0.269,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 2.0,
+        "cible2_r": 1.5,
+        "trades": 65,
+        "net_pct": -12.0,
+        "avg_r": -0.191,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 2.0,
+        "cible2_r": 2.0,
+        "trades": 73,
+        "net_pct": -9.8,
+        "avg_r": -0.136,
+        "max_dd_pct": 15.4
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 2.0,
+        "cible2_r": 3.0,
+        "trades": 51,
+        "net_pct": -13.1,
+        "avg_r": -0.269,
+        "max_dd_pct": 15.3
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.0,
+        "cible2_r": 1.5,
+        "trades": 36,
+        "net_pct": -15.4,
+        "avg_r": -0.458,
+        "max_dd_pct": 15.4
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.0,
+        "cible2_r": 2.0,
+        "trades": 23,
+        "net_pct": -15.7,
+        "avg_r": -0.735,
+        "max_dd_pct": 15.7
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.0,
+        "cible2_r": 3.0,
+        "trades": 31,
+        "net_pct": -15.3,
+        "avg_r": -0.526,
+        "max_dd_pct": 15.3
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.5,
+        "cible2_r": 1.5,
+        "trades": 61,
+        "net_pct": -14.2,
+        "avg_r": -0.245,
+        "max_dd_pct": 15.4
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.5,
+        "cible2_r": 2.0,
+        "trades": 39,
+        "net_pct": -12.8,
+        "avg_r": -0.345,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.5,
+        "cible2_r": 3.0,
+        "trades": 62,
+        "net_pct": -11.4,
+        "avg_r": -0.189,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 2.0,
+        "cible2_r": 1.5,
+        "trades": 57,
+        "net_pct": -13.3,
+        "avg_r": -0.245,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 2.0,
+        "cible2_r": 2.0,
+        "trades": 63,
+        "net_pct": -11.4,
+        "avg_r": -0.187,
+        "max_dd_pct": 15.7
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 2.0,
+        "cible2_r": 3.0,
+        "trades": 70,
+        "net_pct": -12.3,
+        "avg_r": -0.181,
+        "max_dd_pct": 15.3
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.0,
+        "cible2_r": 1.5,
+        "trades": 41,
+        "net_pct": -15.8,
+        "avg_r": -0.413,
+        "max_dd_pct": 15.8
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.0,
+        "cible2_r": 2.0,
+        "trades": 31,
+        "net_pct": -15.3,
+        "avg_r": -0.529,
+        "max_dd_pct": 15.3
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.0,
+        "cible2_r": 3.0,
+        "trades": 30,
+        "net_pct": -15.3,
+        "avg_r": -0.545,
+        "max_dd_pct": 15.3
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.5,
+        "cible2_r": 1.5,
+        "trades": 57,
+        "net_pct": -14.7,
+        "avg_r": -0.273,
+        "max_dd_pct": 15.5
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.5,
+        "cible2_r": 2.0,
+        "trades": 53,
+        "net_pct": -14.9,
+        "avg_r": -0.298,
+        "max_dd_pct": 15.5
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.5,
+        "cible2_r": 3.0,
+        "trades": 55,
+        "net_pct": -13.7,
+        "avg_r": -0.262,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 2.0,
+        "cible2_r": 1.5,
+        "trades": 63,
+        "net_pct": -14.3,
+        "avg_r": -0.239,
+        "max_dd_pct": 15.0
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 2.0,
+        "cible2_r": 2.0,
+        "trades": 58,
+        "net_pct": -13.6,
+        "avg_r": -0.247,
+        "max_dd_pct": 15.0
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 2.0,
+        "cible2_r": 3.0,
+        "trades": 91,
+        "net_pct": -12.8,
+        "avg_r": -0.145,
+        "max_dd_pct": 15.2
+      }
+    ],
+    "gate": [
+      {
+        "critere": "Nombre de trades suffisant",
+        "ok": false,
+        "detail": "39 (minimum 200)"
+      },
+      {
+        "critere": "Facteur de profit",
+        "ok": false,
+        "detail": "0.46 (minimum 1.3)"
+      },
+      {
+        "critere": "Recul maximal",
+        "ok": false,
+        "detail": "15.1 % (maximum 15.0 %)"
+      },
+      {
+        "critere": "Gain moyen positif, hors hasard d'échantillon",
+        "ok": false,
+        "detail": "probabilité que le gain moyen réel soit nul ou négatif : 98 %"
+      },
+      {
+        "critere": "Meilleur que des entrées au hasard",
+        "ok": true,
+        "detail": "bat 96 % des tirages au hasard (minimum 95 %)"
+      },
+      {
+        "critere": "Robuste aux réglages",
+        "ok": false,
+        "detail": "0 % des 27 réglages voisins sont gagnants (minimum 70 %)"
+      }
+    ]
+  },
+  "HISTORIQUE COMPLET": {
+    "metrics": {
+      "trades": 84,
+      "killed_at": "2021-01-30 05:30:00+00:00",
+      "net_pct": -9.77061989300968,
+      "max_dd_pct": 15.218168667492716,
+      "sharpe": -0.43996571030005543,
+      "years": 5.9110198494182065,
+      "trades_per_week": 0.27234830940250115,
+      "win_rate": 51.19047619047619,
+      "avg_r": -0.11670347629195664,
+      "profit_factor": 0.7848768750413782,
+      "avg_win": 82.90258990074108,
+      "avg_loss": -110.77739890323973,
+      "avg_bars": 7.869047619047619,
+      "max_losing_streak": 4,
+      "avg_r_ci95": [
+        -0.3461887121464626,
+        0.10496532138987665
+      ],
+      "p_avg_r_le_0": 0.85325,
+      "long_trades": 31,
+      "by_reason": {
+        "cible1+cible2": {
+          "count": 22,
+          "sum": 2882.23
+        },
+        "cible1+seuil": {
+          "count": 21,
+          "sum": 682.58
+        },
+        "coupe-circuit": {
+          "count": 1,
+          "sum": -54.02
+        },
+        "stop": {
+          "count": 40,
+          "sum": -4487.86
+        }
+      }
+    },
+    "baseline": {
+      "runs": 200,
+      "avg_trades": 37.035,
+      "net_pct_median": -14.195468439807474,
+      "net_pct_p5": -15.509177152828705,
+      "net_pct_p95": -11.480979192149166,
+      "avg_r_median": -0.42822856658809083,
+      "avg_r_p95": -0.26086840873621825
+    },
+    "robustness": [
+      {
+        "seuil": 60,
+        "stop_atr": 1.0,
+        "cible2_r": 1.5,
+        "trades": 70,
+        "net_pct": -13.9,
+        "avg_r": -0.208,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.0,
+        "cible2_r": 2.0,
+        "trades": 37,
+        "net_pct": -14.2,
+        "avg_r": -0.407,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.0,
+        "cible2_r": 3.0,
+        "trades": 24,
+        "net_pct": -14.3,
+        "avg_r": -0.636,
+        "max_dd_pct": 15.3
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.5,
+        "cible2_r": 1.5,
+        "trades": 141,
+        "net_pct": -14.5,
+        "avg_r": -0.105,
+        "max_dd_pct": 15.3
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.5,
+        "cible2_r": 2.0,
+        "trades": 121,
+        "net_pct": -14.3,
+        "avg_r": -0.122,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 1.5,
+        "cible2_r": 3.0,
+        "trades": 156,
+        "net_pct": -14.4,
+        "avg_r": -0.093,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 2.0,
+        "cible2_r": 1.5,
+        "trades": 190,
+        "net_pct": -7.6,
+        "avg_r": -0.036,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 2.0,
+        "cible2_r": 2.0,
+        "trades": 197,
+        "net_pct": -1.2,
+        "avg_r": -0.001,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 60,
+        "stop_atr": 2.0,
+        "cible2_r": 3.0,
+        "trades": 148,
+        "net_pct": -8.3,
+        "avg_r": -0.052,
+        "max_dd_pct": 15.4
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.0,
+        "cible2_r": 1.5,
+        "trades": 101,
+        "net_pct": -13.2,
+        "avg_r": -0.136,
+        "max_dd_pct": 15.0
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.0,
+        "cible2_r": 2.0,
+        "trades": 70,
+        "net_pct": -14.1,
+        "avg_r": -0.211,
+        "max_dd_pct": 15.3
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.0,
+        "cible2_r": 3.0,
+        "trades": 48,
+        "net_pct": -14.2,
+        "avg_r": -0.313,
+        "max_dd_pct": 15.6
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.5,
+        "cible2_r": 1.5,
+        "trades": 96,
+        "net_pct": -9.4,
+        "avg_r": -0.097,
+        "max_dd_pct": 15.6
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.5,
+        "cible2_r": 2.0,
+        "trades": 84,
+        "net_pct": -9.8,
+        "avg_r": -0.117,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 1.5,
+        "cible2_r": 3.0,
+        "trades": 75,
+        "net_pct": -6.6,
+        "avg_r": -0.084,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 2.0,
+        "cible2_r": 1.5,
+        "trades": 77,
+        "net_pct": -9.8,
+        "avg_r": -0.128,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 2.0,
+        "cible2_r": 2.0,
+        "trades": 85,
+        "net_pct": -8.5,
+        "avg_r": -0.099,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 70,
+        "stop_atr": 2.0,
+        "cible2_r": 3.0,
+        "trades": 66,
+        "net_pct": -10.5,
+        "avg_r": -0.161,
+        "max_dd_pct": 15.0
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.0,
+        "cible2_r": 1.5,
+        "trades": 97,
+        "net_pct": -13.9,
+        "avg_r": -0.149,
+        "max_dd_pct": 15.2
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.0,
+        "cible2_r": 2.0,
+        "trades": 85,
+        "net_pct": -10.7,
+        "avg_r": -0.127,
+        "max_dd_pct": 15.0
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.0,
+        "cible2_r": 3.0,
+        "trades": 79,
+        "net_pct": -11.1,
+        "avg_r": -0.144,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.5,
+        "cible2_r": 1.5,
+        "trades": 96,
+        "net_pct": -13.0,
+        "avg_r": -0.139,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.5,
+        "cible2_r": 2.0,
+        "trades": 90,
+        "net_pct": -11.9,
+        "avg_r": -0.135,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 1.5,
+        "cible2_r": 3.0,
+        "trades": 93,
+        "net_pct": -8.2,
+        "avg_r": -0.086,
+        "max_dd_pct": 15.1
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 2.0,
+        "cible2_r": 1.5,
+        "trades": 155,
+        "net_pct": -9.1,
+        "avg_r": -0.056,
+        "max_dd_pct": 15.0
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 2.0,
+        "cible2_r": 2.0,
+        "trades": 130,
+        "net_pct": -7.2,
+        "avg_r": -0.052,
+        "max_dd_pct": 15.0
+      },
+      {
+        "seuil": 80,
+        "stop_atr": 2.0,
+        "cible2_r": 3.0,
+        "trades": 118,
+        "net_pct": -10.4,
+        "avg_r": -0.087,
+        "max_dd_pct": 15.6
+      }
+    ],
+    "gate": [
+      {
+        "critere": "Nombre de trades suffisant",
+        "ok": false,
+        "detail": "84 (minimum 200)"
+      },
+      {
+        "critere": "Facteur de profit",
+        "ok": false,
+        "detail": "0.78 (minimum 1.3)"
+      },
+      {
+        "critere": "Recul maximal",
+        "ok": false,
+        "detail": "15.2 % (maximum 15.0 %)"
+      },
+      {
+        "critere": "Gain moyen positif, hors hasard d'échantillon",
+        "ok": false,
+        "detail": "probabilité que le gain moyen réel soit nul ou négatif : 85 %"
+      },
+      {
+        "critere": "Meilleur que des entrées au hasard",
+        "ok": true,
+        "detail": "bat 100 % des tirages au hasard (minimum 95 %)"
+      },
+      {
+        "critere": "Robuste aux réglages",
+        "ok": false,
+        "detail": "0 % des 27 réglages voisins sont gagnants (minimum 70 %)"
+      }
+    ]
+  }
+}

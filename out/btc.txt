@@ -1,0 +1,51 @@
+=== DÉVELOPPEMENT  2021-01-01 -> 2024-07-20  (124374 barres, 3.55 an) ===
+Trades 84  |  résultat net -9.77 %  |  recul max 15.22 %  |  Sharpe -0.57  |  acheter et garder 131.72 %
+Réussite 51.2 %  |  gain moyen -0.117 R (intervalle 95 % : -0.346 à 0.105)  |  facteur de profit 0.78  |  pire série 4 pertes  |  0.5 trades/sem.
+Sorties : {"cible1+cible2": {"count": 22, "sum": 2882.23}, "cible1+seuil": {"count": 21, "sum": 682.58}, "coupe-circuit": {"count": 1, "sum": -54.02}, "stop": {"count": 40, "sum": -4487.86}}
+COUPE-CIRCUIT déclenché le 2021-01-30 05:30:00+00:00 : le système s'est arrêté.
+Signaux ignorés : {'taille_min': 0, 'perte_jour': 31, 'max_trades_jour': 31, 'pause': 42, 'annonce': 0}
+Hasard (200 tirages, ~45 trades) : résultat médian -13.77 %, de -15.43 % à -9.76 % ; gain moyen médian -0.314 R
+Robustesse : 0/27 réglages gagnants, résultat net de -14.5 % à -1.2 %
+Critères de passage au réel :
+  [NON] Nombre de trades suffisant : 84 (minimum 200)
+  [NON] Facteur de profit : 0.78 (minimum 1.3)
+  [NON] Recul maximal : 15.2 % (maximum 15.0 %)
+  [NON] Gain moyen positif, hors hasard d'échantillon : probabilité que le gain moyen réel soit nul ou négatif : 85 %
+  [OK ] Meilleur que des entrées au hasard : bat 100 % des tirages au hasard (minimum 95 %)
+  [NON] Robuste aux réglages : 0 % des 27 réglages voisins sont gagnants (minimum 70 %)
+  VERDICT : NE PAS passer au capital réel.
+
+=== VALIDATION (jamais vue pendant les réglages)  2024-07-20 -> 2026-11-30  (82916 barres, 2.36 an) ===
+Trades 39  |  résultat net -12.79 %  |  recul max 15.11 %  |  Sharpe -1.03  |  acheter et garder -10.49 %
+Réussite 46.2 %  |  gain moyen -0.345 R (intervalle 95 % : -0.668 à -0.027)  |  facteur de profit 0.46  |  pire série 4 pertes  |  0.3 trades/sem.
+Sorties : {"cible1+cible2": {"count": 9, "sum": 948.45}, "cible1+seuil": {"count": 12, "sum": 119.67}, "stop": {"count": 18, "sum": -2347.06}}
+COUPE-CIRCUIT déclenché le 2024-08-07 11:30:00+00:00 : le système s'est arrêté.
+Signaux ignorés : {'taille_min': 0, 'perte_jour': 20, 'max_trades_jour': 15, 'pause': 17, 'annonce': 0}
+Hasard (200 tirages, ~27 trades) : résultat médian -14.81 %, de -15.60 % à -12.50 % ; gain moyen médian -0.645 R
+Robustesse : 0/27 réglages gagnants, résultat net de -15.8 % à -9.8 %
+Critères de passage au réel :
+  [NON] Nombre de trades suffisant : 39 (minimum 200)
+  [NON] Facteur de profit : 0.46 (minimum 1.3)
+  [NON] Recul maximal : 15.1 % (maximum 15.0 %)
+  [NON] Gain moyen positif, hors hasard d'échantillon : probabilité que le gain moyen réel soit nul ou négatif : 98 %
+  [OK ] Meilleur que des entrées au hasard : bat 96 % des tirages au hasard (minimum 95 %)
+  [NON] Robuste aux réglages : 0 % des 27 réglages voisins sont gagnants (minimum 70 %)
+  VERDICT : NE PAS passer au capital réel.
+
+=== HISTORIQUE COMPLET  2021-01-01 -> 2026-11-30  (207290 barres, 5.91 an) ===
+Trades 84  |  résultat net -9.77 %  |  recul max 15.22 %  |  Sharpe -0.44  |  acheter et garder 107.33 %
+Réussite 51.2 %  |  gain moyen -0.117 R (intervalle 95 % : -0.346 à 0.105)  |  facteur de profit 0.78  |  pire série 4 pertes  |  0.3 trades/sem.
+Sorties : {"cible1+cible2": {"count": 22, "sum": 2882.23}, "cible1+seuil": {"count": 21, "sum": 682.58}, "coupe-circuit": {"count": 1, "sum": -54.02}, "stop": {"count": 40, "sum": -4487.86}}
+COUPE-CIRCUIT déclenché le 2021-01-30 05:30:00+00:00 : le système s'est arrêté.
+Signaux ignorés : {'taille_min': 0, 'perte_jour': 31, 'max_trades_jour': 31, 'pause': 42, 'annonce': 0}
+Hasard (200 tirages, ~37 trades) : résultat médian -14.20 %, de -15.51 % à -11.48 % ; gain moyen médian -0.428 R
+Robustesse : 0/27 réglages gagnants, résultat net de -14.5 % à -1.2 %
+Critères de passage au réel :
+  [NON] Nombre de trades suffisant : 84 (minimum 200)
+  [NON] Facteur de profit : 0.78 (minimum 1.3)
+  [NON] Recul maximal : 15.2 % (maximum 15.0 %)
+  [NON] Gain moyen positif, hors hasard d'échantillon : probabilité que le gain moyen réel soit nul ou négatif : 85 %
+  [OK ] Meilleur que des entrées au hasard : bat 100 % des tirages au hasard (minimum 95 %)
+  [NON] Robuste aux réglages : 0 % des 27 réglages voisins sont gagnants (minimum 70 %)
+  VERDICT : NE PAS passer au capital réel.
+

@@ -1,0 +1,14 @@
+# Réglages de la stratégie et du risque utilisés en direct sur l'or (MT5).
+# Les frais ne sont pas réglés ici : en direct, ce sont ceux du courtier.
+[strategie]
+threshold = 70
+atr_stop = 1.5
+t1_r = 1.0
+t2_r = 2.0
+[risque]
+risk_pct = 1.0
+daily_loss_pct = 3.0
+max_dd_pct = 15.0
+max_trades_day = 6
+cooldown_bars = 4
+max_leverage = 5.0

@@ -1,0 +1,10 @@
+--- XAUUSD 15 min 2017-2026, avec frais : 3243 trades | gain moyen -0.197 R (IC 95 % -0.235 à -0.160) | réussite 45.7 % | facteur de profit 0.72 | net -97.1 % | recul max 97.2 % | Sharpe -2.68 | long 1694
+    par année (trades, R moyen): {2017: (1121, -0.172), 2018: (1197, -0.214), 2019: (925, -0.203)}
+    long: 1694 trades, R moyen -0.191
+    short: 1549 trades, R moyen -0.202
+    hasard (60 tirages, ~2476 trades): R moyen médian -0.183 ; la stratégie bat 28 % des tirages
+--- XAUUSD 15 min 2017-2026, sans aucun frais : 11475 trades | gain moyen 0.017 R (IC 95 % -0.002 à 0.036) | réussite 50.7 % | facteur de profit 1.01 | net 108.2 % | recul max 56.0 % | Sharpe 0.35 | long 6261
+    par année (trades, R moyen): {2017: (1106, 0.078), 2018: (1201, 0.028), 2019: (1165, 0.028), 2020: (1136, 0.004), 2021: (1142, -0.004), 2022: (1164, 0.034), 2023: (1131, -0.058), 2024: (1186, 0.009), 2025: (1147, 0.066), 2026: (1097, -0.016)}
+    long: 6261 trades, R moyen 0.027
+    short: 5214 trades, R moyen 0.005
+    acheter et garder: 217.9 %

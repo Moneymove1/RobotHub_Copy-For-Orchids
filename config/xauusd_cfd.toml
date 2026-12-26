@@ -1,0 +1,13 @@
+# Or XAUUSD en CFD, conditions proches du compte MT5 : écart d'environ 0,30 $, pas de commission.
+# Les swaps sont des valeurs d'exemple à remplacer par celles du courtier.
+[marche]
+spread = 0.30
+slippage = 0.05
+swap_long = -0.30
+swap_short = 0.10
+size_step = 1.0
+min_size = 1.0
+periods_per_year = 252
+[risque]
+start_equity = 10000.0
+risk_pct = 1.0

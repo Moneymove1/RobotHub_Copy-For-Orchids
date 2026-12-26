@@ -1,0 +1,10 @@
+--- Bitcoin 15 min 2021-2026, avec frais : 3256 trades | gain moyen -0.389 R (IC 95 % -0.426 à -0.352) | réussite 45.1 % | facteur de profit 0.65 | net -100.0 % | recul max 100.0 % | Sharpe -7.25 | long 1621
+    par année (trades, R moyen): {2021: (1495, -0.26), 2022: (1452, -0.451), 2023: (309, -0.726)}
+    long: 1621 trades, R moyen -0.416
+    short: 1635 trades, R moyen -0.363
+    hasard (60 tirages, ~2371 trades): R moyen médian -0.538 ; la stratégie bat 100 % des tirages
+--- Bitcoin 15 min 2021-2026, sans aucun frais : 9864 trades | gain moyen -0.003 R (IC 95 % -0.024 à 0.018) | réussite 49.4 % | facteur de profit 0.98 | net -60.8 % | recul max 77.4 % | Sharpe -0.15 | long 5016
+    par année (trades, R moyen): {2021: (1593, -0.004), 2022: (1634, -0.04), 2023: (1680, 0.015), 2024: (1707, 0.049), 2025: (1692, -0.033), 2026: (1558, -0.009)}
+    long: 5016 trades, R moyen -0.015
+    short: 4848 trades, R moyen 0.009
+    acheter et garder: 107.3 %

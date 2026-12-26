@@ -1,0 +1,11 @@
+# Bitcoin sur Binance au comptant, comme dans la vidéo. Frais standard : 0,10 % par exécution.
+[marche]
+commission_bps = 10.0
+spread_bps = 0.2
+slippage_bps = 1.0
+size_step = 0.00001
+min_size = 0.00001
+periods_per_year = 365
+[risque]
+start_equity = 10000.0
+risk_pct = 1.0

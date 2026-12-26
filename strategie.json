@@ -1,0 +1,19 @@
+{
+ "name": "supertrend",
+ "params": {
+  "n": 10,
+  "mult": 3.0
+ },
+ "tf_min": 60,
+ "exit": {
+  "atr_stop": 3.0,
+  "t1_r": 2.0,
+  "t2_r": 6.0,
+  "max_bars": 480
+ },
+ "direction": "achat seul",
+ "session": false,
+ "htf": true,
+ "label": "Supertrend · 1h · large · achat seul · tendance journalière",
+ "status": "en observation"
+}
